@@ -401,3 +401,14 @@ def test_flag_prediction(tmp_path):
 
     assert prediction in rows[1]
     assert "uploaded_image.jpg" not in rows[1]
+
+def test_flag_without_prediction(tmp_path):
+    from app.components import PredictionFlagger
+
+    flagger = PredictionFlagger()
+    flagger.setup([gr.Image(), gr.HTML()], str(tmp_path))
+
+    with pytest.raises(gr.Error, match="Make a prediction"):
+        flagger.flag([None, None])
+
+    assert not list(tmp_path.glob("*.csv"))
