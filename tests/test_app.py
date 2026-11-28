@@ -599,3 +599,16 @@ def test_display_name():
     """Classes get readable names and the background class says "No leaf found"."""
     assert display_name("Tomato___Leaf_Mold") == "Tomato - Leaf Mold"
     assert display_name("Background_without_leaves") == "No leaf found"
+
+def test_model_selector_resets_to_default():
+    from app.components import ModelDropdown
+
+    selector = ModelDropdown(
+        choices=["ResNet18", "Wider+Deeper", "Wider"],
+        value="ResNet18",
+    )
+
+    selector.reset_value = "ResNet18"
+
+    assert selector.postprocess(None) == "ResNet18"
+    assert selector.postprocess("Wider") == "Wider"
