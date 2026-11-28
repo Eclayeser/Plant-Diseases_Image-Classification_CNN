@@ -116,7 +116,7 @@ def build_ui(classifier):
         description=f"Upload a plant leaf image to identify its disease, or pick one from the gallery below. {DISCLAIMER}",
         examples=[[str(path)] for path in sorted(GALLERY_DIR.glob("*.jpg"))],
         api_name="predict",
-        flagging_options=["Flag incorrect prediction"],
+        flagging_options=["incorrect prediction"],
         flagging_callback=PredictionFlagger(),
         **{**SHARED_SETTINGS, "flagging_mode": "manual"},
     )
