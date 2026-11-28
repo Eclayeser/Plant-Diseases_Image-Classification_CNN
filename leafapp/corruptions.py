@@ -27,13 +27,15 @@ def _rotation(image, severity, generator):
 
 def _blur(image, severity, generator):
     sigma = BLUR_SIGMAS[severity - 1]
-    kernel_size = 2 * round(3 * sigma) + 1  # odd, covers about 3 sigma either side
-    return F.gaussian_blur(image, kernel_size=kernel_size, sigma=sigma)
+    # about 3 sigma either side, but reflect padding can't exceed the image size
+    radius = min(round(3 * sigma), min(image.shape[-2:]) - 1)
+    return F.gaussian_blur(image, kernel_size=2 * radius + 1, sigma=sigma)
 
 
 def _noise(image, severity, generator):
     noise = torch.randn(image.shape, generator=generator) * NOISE_STDS[severity - 1]
     return image + noise
+
 
 def _jpeg(image, severity, generator):
     buffer = io.BytesIO()  # an in-memory file, so nothing is written to disk

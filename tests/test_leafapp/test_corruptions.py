@@ -122,3 +122,9 @@ def test_corrupted_transform_changes_the_result():
     clean = make_corrupted_transform(32, "plant_village")(image)
     dark = make_corrupted_transform(32, "plant_village", "brightness", 3)(image)
     assert not torch.equal(clean, dark), "A corruption should change the transformed image"
+
+
+@pytest.mark.parametrize("size", [8, 10])
+def test_strong_blur_works_on_small_images(size):
+    image = torch.full((3, size, size), 0.6)
+    assert Corrupt("blur", 3)(image).shape == (3, size, size), "Blur should not fail on small images"
