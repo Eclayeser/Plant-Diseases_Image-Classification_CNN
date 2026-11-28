@@ -375,3 +375,29 @@ def test_display_name():
     """Classes get readable names and the background class says "No leaf found"."""
     assert display_name("Tomato___Leaf_Mold") == "Tomato - Leaf Mold"
     assert display_name("Background_without_leaves") == "No leaf found"
+
+def test_flag_prediction(tmp_path):
+    import csv
+    from app.components import PredictionFlagger
+
+    flagger = PredictionFlagger()
+    flagger.setup(
+        [gr.Image(), gr.HTML(label="Predictions")],
+        str(tmp_path),
+    )
+
+    prediction = "<p>Tomato - healthy: 95%</p>"
+
+    flagger.flag(
+        ["uploaded_image.jpg", prediction],
+        flag_option="Incorrect prediction",
+    )
+
+    files = list(tmp_path.glob("*.csv"))
+    assert len(files) == 1
+
+    with files[0].open() as file:
+        rows = list(csv.reader(file))
+
+    assert prediction in rows[1]
+    assert "uploaded_image.jpg" not in rows[1]
