@@ -407,6 +407,8 @@ def test_flag_without_prediction(tmp_path):
 
     flagger = PredictionFlagger()
     flagger.setup([gr.Image(), gr.HTML()], str(tmp_path))
-    
-    assert flagger.flag([None, None]) == 0
+
+    with pytest.raises(gr.Error, match="Make a prediction"):
+        flagger.flag([None, None])
+
     assert not list(tmp_path.glob("*.csv"))
