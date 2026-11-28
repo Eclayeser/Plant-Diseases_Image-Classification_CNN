@@ -4,7 +4,7 @@ A web app that identifies plant diseases from a photo of a leaf. For a single ph
 
 ## Team
 
-**Team Pumpkin Jr**: 7 members (5CCSAMLF Small Group Project, King's College London)
+**Team Pumpkin Jr**: 7 members (5CCSAGAP Small Group Project, King's College London)
 
 | Name | GitHub |
 |---|---|
@@ -133,7 +133,16 @@ python train.py --config configs/prototype.yaml --responsible "<your name>"
 ```
 
 - All settings (data, model, hyperparameters, `seed`) come from the config file. `configs/prototype.yaml` is a short 5-epoch run, and it is also the default if `--config` is left out.
-- `--responsible` must be one of the team member names. `--run-type` (default `debugging`) is one of `debugging`, `exploring`, `comparison` or `production`, and is saved as a ClearML tag. `--issue-id` (optional) links the run to a Linear issue.
+- `--responsible` must be one of the team member names. `--issue-id` (optional) links the run to a Linear issue.
+- `--run-type` (default `debugging`) describes the purpose of the run and is saved as the `@run-type:<type>` tag in ClearML, so runs can be filtered by it:
+
+| Run type | When to use it |
+|---|---|
+| `debugging` | Making the code or pipeline work. The metrics don't matter, only that nothing crashes. |
+| `exploring` | Trying something new (a model, loss or augmentation) and looking at the metrics for a rough idea of whether it works. |
+| `comparison` | Measuring performance in a controlled way: tuning hyperparameters, or comparing models with the same seed, data fraction and epochs. |
+| `production` | The final run with the chosen model and settings. |
+
 - `--save-interval` (default 5) sets how often a checkpoint is saved. The best (lowest validation loss) and final checkpoints are always saved to `outputs/models/` and uploaded to ClearML.
 - Useful config options: `normalize` (`false`, `imagenet` or `plant_village`), `augment` (on by default), `patience` and `min_delta` for early stopping, `optimizer` (`AdamW` by default, see SGP-27).
 - Same-seed runs gave identical results in our GPU tests (`cudnn.deterministic` is on), but results may differ across hardware and PyTorch/CUDA versions.
