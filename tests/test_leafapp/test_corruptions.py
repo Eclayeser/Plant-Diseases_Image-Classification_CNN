@@ -2,8 +2,10 @@ import pickle
 
 import pytest
 import torch
+from PIL import Image
 
-from leafapp.corruptions import Corrupt
+from leafapp.corruptions import Corrupt, make_corrupted_transform
+from leafapp.data import make_transforms
 
 
 def make_image(value=0.6):
@@ -106,3 +108,17 @@ def test_every_corruption_can_be_pickled(name):
     restored = pickle.loads(pickle.dumps(corrupt))
     image = make_image(0.5)
     assert torch.equal(restored(image), corrupt(image)), "A pickled corruption should behave the same"
+
+
+def test_clean_transform_matches_the_evaluation_transform():
+    image = Image.new("RGB", (64, 48), color=(120, 200, 80))
+    _, eval_tf = make_transforms(32, augment=False, normalize="plant_village")
+    clean_tf = make_corrupted_transform(32, "plant_village")
+    assert torch.equal(clean_tf(image), eval_tf(image)), "Without a corruption it should match evaluate.py's transform"
+
+
+def test_corrupted_transform_changes_the_result():
+    image = Image.new("RGB", (64, 48), color=(120, 200, 80))
+    clean = make_corrupted_transform(32, "plant_village")(image)
+    dark = make_corrupted_transform(32, "plant_village", "brightness", 3)(image)
+    assert not torch.equal(clean, dark), "A corruption should change the transformed image"

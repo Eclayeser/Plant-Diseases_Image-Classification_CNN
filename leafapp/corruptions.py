@@ -4,6 +4,8 @@ import io
 import torch
 from PIL import Image
 from torchvision.transforms import functional as F
+from leafapp.data import get_normalization_stats
+from torchvision import transforms
 
 SEVERITIES = (1, 2, 3)
 
@@ -67,3 +69,18 @@ class Corrupt:
     def __call__(self, image):
         generator = torch.Generator().manual_seed(self.seed)
         return CORRUPTIONS[self.name](image, self.severity, generator).clamp(0, 1)
+
+
+
+def make_corrupted_transform(image_size, normalize, corruption=None, severity=None, seed=0):
+    """Evaluation transform with an optional corruption between ToTensor and Normalize.
+
+    With corruption=None it matches the evaluation transform from make_transforms.
+    """
+    steps = [transforms.Resize((image_size, image_size)), transforms.ToTensor()]
+    if corruption is not None:
+        steps.append(Corrupt(corruption, severity, seed))
+    stats = get_normalization_stats(normalize)
+    if stats is not None:
+        steps.append(transforms.Normalize(*stats))
+    return transforms.Compose(steps)
