@@ -3,9 +3,14 @@ import argparse
 import csv
 from pathlib import Path
 
+import torch
+from torch.utils.data import DataLoader
+
 from leafapp.config import ROOT
-from leafapp.corruptions import CORRUPTIONS, SEVERITIES
+from leafapp.corruptions import CORRUPTIONS, SEVERITIES, make_corrupted_transform
 from leafapp.tracking import NAMES, RUN_TYPES, validate_issue_id
+from leafapp.data import make_batch_transform
+from leafapp.eval_functions import calculate_metrics_per_loader
 
 RESULTS_DIR = ROOT / "outputs" / "robustness"
 SPLITS = ("validation", "test")
@@ -37,6 +42,21 @@ def add_accuracy_drops(results):
     for result in results:
         result["accuracy_drop"] = round((clean_accuracy - result["accuracy"]) * 100, 2)
     return results
+
+
+def evaluate_setting(model, dataset, config, class_names, device, name, severity):
+    """Run the model on the dataset with one corruption applied and return its metrics."""
+    corruption = None if name == "none" else name
+    transform = make_corrupted_transform(
+        config["data"]["image_size"], config["data"].get("normalize", False), corruption, severity
+    )
+    dataset.set_transform(make_batch_transform(transform))
+    loader = DataLoader(dataset, batch_size=config["data"]["batch_size"],
+                        num_workers=config["data"].get("num_workers", 0))
+    metrics = calculate_metrics_per_loader(
+        model=model, loader=loader, device=device, class_names=class_names, metrics_list=METRICS
+    )
+    return {metric: float(metrics[metric]) for metric in METRICS}
 
 
 def save_results(results, path):
