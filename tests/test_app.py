@@ -412,3 +412,34 @@ def test_flag_without_prediction(tmp_path):
         flagger.flag([None, None])
 
     assert not list(tmp_path.glob("*.csv"))
+
+def test_flag_batch_prediction(tmp_path):
+    from app.app import flag_batch_row
+    from app.components import PredictionFlagger
+
+    flagger = PredictionFlagger()
+    flagger.setup([gr.Textbox(label="Prediction")], str(tmp_path))
+    rows = [
+        ["leaf1.jpg", "Tomato - healthy", "95%"],
+        ["leaf2.jpg", "Apple - Apple scab", "82%"],
+    ]
+
+    flag_batch_row(rows, 2, flagger)
+    report = next(tmp_path.glob("*.csv")).read_text()
+    assert "Apple - Apple scab: 82%" in report
+    assert "Tomato - healthy" not in report
+    assert "leaf2.jpg" not in report
+
+@pytest.mark.parametrize("rows, row_number", [
+    ([], 1),
+    ([["leaf.jpg", "Tomato - healthy", "95%"]], 2),
+    ([["broken.jpg", "Couldn't read this file", ""]], 1),
+])
+
+def test_reject_invalid_batch_flag(rows, row_number):
+    from app.app import flag_batch_row
+    from unittest.mock import Mock
+    flagger = Mock()
+    with pytest.raises(gr.Error):
+        flag_batch_row(rows, row_number, flagger)
+    flagger.flag.assert_not_called()
