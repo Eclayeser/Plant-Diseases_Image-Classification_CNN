@@ -25,7 +25,8 @@ class PredictionFlagger(gr.CSVLogger):
 
     def flag(self, flag_data, flag_option=None, username=None):
         if not flag_data or not flag_data[-1]:
-            raise gr.Error("Make a prediction before flagging it.")
+            gr.Warning("Make a prediction before flagging it.")
+            return 0
         count = super().flag(flag_data[-1:], flag_option=flag_option)
         gr.Info("Prediction flagged. Thank you for your feedback.")
         return count
