@@ -38,7 +38,7 @@ class PredictionInterface(gr.Interface):
 
         for button, (label, value) in zip(flag_btns or [], self.flagging_options):
             flag_method = FlagMethod(self.flagging_callback, label, value)
-            
+
             button.click(
                 fn=flag_method,
                 inputs=self.input_components + self.output_components,

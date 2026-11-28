@@ -127,7 +127,7 @@ def flag_batch_row(rows, row_number, flagger):
 
     if not rows or row_number is None or not 1 <= row_number <= len(rows):
         raise gr.Error("Select a valid prediction row.")
-    
+
     _, prediction, confidence = rows[int(row_number) - 1]
 
     if not confidence:

@@ -562,3 +562,7 @@ Approximate share of AI-generated code: 60%.
 - AI assisted with regression tests and debugging.
 - I manually verified single-image flagging and ran the automated tests.
 - Approximate share of AI-generated code: 30%
+
+## documents/requirements_and_success_criteria.md (SGP-89, Illia Putintsev)
+- Claude helped plan the structure and drafted the text from our results and the lecture material. I decided the final thresholds and what to include, and reviewed the text over several rounds of revisions.
+- Approximate share of AI-generated text: 70%
