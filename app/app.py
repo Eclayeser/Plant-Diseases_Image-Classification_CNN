@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 import gradio as gr
 from PIL import Image
-from app.components import LeafImage, IMAGE_READ_ERRORS
+from app.components import LeafImage, IMAGE_READ_ERRORS, PredictionFlagger
 from leafapp.config import MODEL_DIR
 from leafapp.labels import format_class_name
 from leafapp.predict import LeafClassifier
@@ -116,7 +116,9 @@ def build_ui(classifier):
         description=f"Upload a plant leaf image to identify its disease, or pick one from the gallery below. {DISCLAIMER}",
         examples=[[str(path)] for path in sorted(GALLERY_DIR.glob("*.jpg"))],
         api_name="predict",
-        **SHARED_SETTINGS,
+        flagging_options=["Flag incorrect prediction"],
+        flagging_callback=PredictionFlagger(),
+        **{**SHARED_SETTINGS, "flagging_mode": "manual"},
     )
     return demo
 
