@@ -13,19 +13,6 @@ from leafapp.predict import LeafClassifier
 import json
 from pathlib import Path
 
-class FakeModelManager:
-    """Simulates multiple models without loading ONNX files."""
-
-    def __init__(self):
-        self.calls = []
-
-    def top_k(self, model_name, image, k=5):
-        self.calls.append((model_name, image, k))
-        return [
-            (f"{model_name}___healthy", 0.8),
-            ("Tomato___Leaf_Mold", 0.2),
-        ]
-
 class FakeClassifier:
     """Stands in for LeafClassifier and returns fixed predictions."""
 
@@ -162,203 +149,91 @@ def test_main_default_port(tmp_path, monkeypatch):
 
     assert launched["server_port"] == 8080
 
-def test_model_selector_has_three_options():
-    manager = FakeModelManager()
-
-    demo = build_ui(
-        manager,
-        model_names=["Model 1", "Model 2", "Model 3"],
-        default_model="Model 1",
-    )
-
-    assert isinstance(demo, gr.Interface)
-
-    assert len(demo.input_components) == 2
-
-    image_input = demo.input_components[0]
-    model_selector = demo.input_components[1]
-
-    assert isinstance(image_input, gr.Image)
-    assert isinstance(model_selector, gr.Dropdown)
-
-    assert model_selector.value == "Model 1"
-
-    choices = [
-        choice[1] if isinstance(choice, (tuple, list)) else choice
-        for choice in model_selector.choices
-    ]
-
-    assert choices == ["Model 1", "Model 2", "Model 3"]
-
-def test_model_selector_uses_selected_model():
-    manager = FakeModelManager()
-
-    demo = build_ui(
-        manager,
-        model_names=["Model 1", "Model 2", "Model 3"],
-        default_model="Model 1",
-    )
-
-    image = Image.new("RGB", (300, 200), color="green")
-
-    result_2 = demo.fn(image, "Model 2")
-    result_3 = demo.fn(image, "Model 3")
-
-    assert manager.calls == [
-        ("Model 2", image, 5),
-        ("Model 3", image, 5),
-    ]
-
-    assert "Model 2 - healthy" in result_2
-    assert "Model 3 - healthy" in result_3
-    assert result_2 != result_3
-
-def test_model_selector_without_image():
-    manager = FakeModelManager()
-    demo = build_ui(
-        manager,
-        model_names=["Model 1", "Model 2", "Model 3"],
-        default_model="Model 1",
-    )
-
-    result = demo.fn(None, "Model 2")
-    assert result is None
-    assert manager.calls == []
-
-def setup_multi_model_deployment(tmp_path, monkeypatch, missing=None):
-    """Prepare three fake downloaded models and a registry."""
+def setup_multi_model_deployment(tmp_path, monkeypatch):
+    import app.app as app_module
 
     deployment = tmp_path / "deployment"
-    deployment.mkdir()
-
-    models = [
-        {"name": "Model 1", "model_id": "model-a"},
-        {"name": "Model 2", "model_id": "model-b"},
-        {"name": "Model 3", "model_id": "model-c"},
-    ]
-
-    (deployment / "model.lock.json").write_text(
-        json.dumps({
-            "model_id": "model-a",
-            "models": models,
-        })
-    )
-
     model_root = deployment / "model"
 
-    for index in range(3):
-        if index == missing:
-            continue
+    models = [
+        {"name": f"Model {i + 1}", "model_id": f"model-{i}"}
+        for i in range(3)
+    ]
 
-        folder = model_root / f"model_{index}"
+    for i in range(3):
+        folder = model_root / f"model_{i}"
         folder.mkdir(parents=True)
 
-        (folder / "model.onnx").write_bytes(b"fake model")
-        (folder / "labels.json").write_text('["healthy"]')
-        (folder / "model_config.json").write_text(
-            '{"image_size": 16}'
-        )
+        for name in ("model.onnx", "labels.json", "model_config.json"):
+            (folder / name).touch()
 
-    monkeypatch.setattr(leafapp.config, "ROOT", tmp_path)
-    monkeypatch.setattr(leafapp.config, "MODEL_DIR", model_root)
+    (deployment / "model.lock.json").write_text(
+        json.dumps({"model_id": "model-1", "models": models})
+    )
+
+    monkeypatch.setattr(app_module, "ROOT", tmp_path)
+    monkeypatch.setattr(app_module, "MODEL_DIR", model_root)
 
     return model_root
 
-def test_main_launches_with_three_model_selector(tmp_path, monkeypatch):
-    """Startup should connect the registry, manager and Gradio dropdown."""
+
+def test_multi_model_interfaces(tmp_path, monkeypatch):
+    from app.app import build_deployed_interfaces
 
     model_root = setup_multi_model_deployment(tmp_path, monkeypatch)
-
     loaded = []
-    launched = {}
 
-    class NamedClassifier:
-        def __init__(self, model_name):
-            self.model_name = model_name
-
-        def top_k(self, image, k=5):
-            return [(f"Tomato___{self.model_name}", 1.0)]
-
-    def fake_from_dir(cls, model_dir):
-        model_name = Path(model_dir).name
-        loaded.append(Path(model_dir))
-        return NamedClassifier(model_name)
-
-    monkeypatch.setattr(LeafClassifier, "from_dir", classmethod(fake_from_dir),)
+    def fake_from_dir(cls, path):
+        loaded.append(path)
+        return FakeClassifier([(f"Tomato___{path.name}", 1.0)])
 
     monkeypatch.setattr(
-        gr.Blocks,
-        "launch",
-        lambda self, **kwargs: launched.update({
-            "demo": self,
-            **kwargs,
-        }),
+        LeafClassifier, "from_dir", classmethod(fake_from_dir)
     )
 
-    monkeypatch.delenv("PORT", raising=False)
+    single, batch = build_deployed_interfaces()
 
-    original_init = gr.TabbedInterface.__init__
+    for demo in (single, batch):
+        selector = demo.input_components[1]
 
-    def capture_tabs(self, interface_list, *args, **kwargs):
-        launched["interfaces"] = interface_list
-        original_init(self, interface_list, *args, **kwargs)
+        assert isinstance(selector, gr.Dropdown)
+        assert [choice[1] for choice in selector.choices] == [
+            "Model 1", "Model 2", "Model 3"
+        ]
+        assert selector.value == "Model 2"
+        assert selector.postprocess(None) == "Model 2"
+        assert selector.postprocess("Model 3") == "Model 3"
 
-    monkeypatch.setattr(gr.TabbedInterface, "__init__", capture_tabs)
-    run_app_main(monkeypatch)
-
-    assert isinstance(launched["demo"], gr.TabbedInterface)
-    demo, batch_demo = launched["interfaces"]
-    assert isinstance(demo, gr.Interface)
-    assert len(demo.input_components) == 2
-
-    selector = demo.input_components[1]
-    assert isinstance(selector, gr.Dropdown)
-    assert selector.value == "Model 1"
-
-    choices = [
-        item[1] if isinstance(item, (tuple, list)) else item
-        for item in selector.choices
-    ]
-
-    assert choices == ["Model 1", "Model 2", "Model 3"]
+    assert single.fn(None, "Model 1") is None
+    assert batch.fn([], "Model 1") == []
     assert loaded == []
 
-    image = Image.new("RGB", (32, 32), color="green")
+    image = Image.new("RGB", (32, 32), "green")
 
-    result_2 = demo.fn(image, "Model 2")
-    result_1 = demo.fn(image, "Model 1")
+    assert "Tomato - model 1" in single.fn(image, "Model 2")
+    assert "Tomato - model 0" in single.fn(image, "Model 1")
 
-    assert "Tomato - model 1" in result_2
-    assert "Tomato - model 0" in result_1
+    path = save_leaf_image(tmp_path, "leaf.jpg")
+
+    assert batch.fn([str(path)], "Model 3") == [
+        ["leaf.jpg", "Tomato - model 2", "100.0%"]
+    ]
 
     assert loaded == [
         model_root / "model_1",
         model_root / "model_0",
+        model_root / "model_2",
     ]
 
-    # The batch tab uses the same registry and lazy-loading manager.
-    assert isinstance(batch_demo.input_components[1], gr.Dropdown)
-    assert batch_demo.input_components[1].value == "Model 1"
-    path = save_leaf_image(tmp_path, "batch_leaf.jpg")
-    rows = batch_demo.fn([str(path)], "Model 3")
-    assert rows == [["batch_leaf.jpg", "Tomato - model 2", "100.0%"]]
-    assert loaded[-1] == model_root / "model_2"
 
+def test_missing_registered_model(tmp_path, monkeypatch):
+    from app.app import build_deployed_interfaces
 
-def test_main_rejects_missing_registered_model(tmp_path, monkeypatch):
-    """The app should fail clearly if a registered model was not downloaded."""
+    model_root = setup_multi_model_deployment(tmp_path, monkeypatch)
+    (model_root / "model_2" / "model.onnx").unlink()
 
-    setup_multi_model_deployment(
-        tmp_path,
-        monkeypatch,
-        missing=2,
-    )
-
-    with pytest.raises(
-        FileNotFoundError,
-        match="fetch_model_from_clearml",
-    ):
-        run_app_main(monkeypatch)
+    with pytest.raises(FileNotFoundError, match="fetch_model_from_clearml"):
+        build_deployed_interfaces()
 
 def test_example_images_can_be_opened():
     """The gallery folder has leaf images that can be opened."""
@@ -599,16 +474,3 @@ def test_display_name():
     """Classes get readable names and the background class says "No leaf found"."""
     assert display_name("Tomato___Leaf_Mold") == "Tomato - Leaf Mold"
     assert display_name("Background_without_leaves") == "No leaf found"
-
-def test_model_selector_resets_to_default():
-    from app.components import ModelDropdown
-
-    selector = ModelDropdown(
-        choices=["ResNet18", "Wider+Deeper", "Wider"],
-        value="ResNet18",
-    )
-
-    selector.reset_value = "ResNet18"
-
-    assert selector.postprocess(None) == "ResNet18"
-    assert selector.postprocess("Wider") == "Wider"
