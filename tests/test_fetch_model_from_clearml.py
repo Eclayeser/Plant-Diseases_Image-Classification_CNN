@@ -21,7 +21,6 @@ def configure_fetch(tmp_path, monkeypatch, registry):
     lock_file.write_text(json.dumps(registry))
 
     destination = tmp_path / "deployment" / "model"
-
     monkeypatch.setattr(fetch, "LOCK_FILE", lock_file)
     monkeypatch.setattr(fetch, "MODEL_DIR", destination)
 
@@ -29,11 +28,7 @@ def configure_fetch(tmp_path, monkeypatch, registry):
 
 def test_legacy_single_model_download(tmp_path, monkeypatch):
     """Single-model deployments retain the original directory structure."""
-    destination = configure_fetch(
-        tmp_path,
-        monkeypatch,
-        {"model_id": "model-a"},
-    )
+    destination = configure_fetch(tmp_path, monkeypatch, {"model_id": "model-a"})
 
     package = create_fake_package(tmp_path / "package-a", "model-a")
     downloaded = []
@@ -63,14 +58,9 @@ def test_download_three_models_separately(tmp_path, monkeypatch):
             {"name": "Model 1", "model_id": "model-a"},
             {"name": "Model 2", "model_id": "model-b"},
             {"name": "Model 3", "model_id": "model-c"},
-        ],
-    }
+        ]}
 
-    destination = configure_fetch(
-        tmp_path,
-        monkeypatch,
-        registry,
-    )
+    destination = configure_fetch(tmp_path, monkeypatch, registry)
 
     packages = {
         model_id: create_fake_package(tmp_path / f"package-{model_id}", model_id,)
@@ -82,11 +72,7 @@ def test_download_three_models_separately(tmp_path, monkeypatch):
         downloaded.append(model_id)
         return packages[model_id]
 
-    monkeypatch.setattr(
-        fetch,
-        "download_onnx_model_from_clearml",
-        fake_download,
-    )
+    monkeypatch.setattr(fetch, "download_onnx_model_from_clearml", fake_download)
     fetch.main()
 
     assert downloaded == ["model-a", "model-b", "model-c"]
