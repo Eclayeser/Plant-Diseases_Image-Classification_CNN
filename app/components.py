@@ -25,8 +25,24 @@ class PredictionFlagger(gr.CSVLogger):
 
     def flag(self, flag_data, flag_option=None, username=None):
         if not flag_data or not flag_data[-1]:
-            gr.Warning("Make a prediction before flagging it.")
-            return 0
+            raise gr.Error("Make a prediction before flagging it.")
         count = super().flag(flag_data[-1:], flag_option=flag_option)
         gr.Info("Prediction flagged. Thank you for your feedback.")
         return count
+
+class PredictionInterface(gr.Interface):
+    """Restore flag buttons after a successful prediction."""
+
+    def attach_flagging_events(self, flag_btns, _clear_btn, _submit_event):
+        super().attach_flagging_events(
+            flag_btns, _clear_btn, _submit_event
+        )
+
+        for button in flag_btns or []:
+            _submit_event.success(
+                fn=lambda label=button.value: gr.Button(value=label, interactive=True),
+                inputs=None,
+                outputs=button,
+                queue=False,
+                api_visibility="private",
+            )

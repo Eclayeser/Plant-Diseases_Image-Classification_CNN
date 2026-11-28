@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 import gradio as gr
 from PIL import Image
-from app.components import LeafImage, IMAGE_READ_ERRORS, PredictionFlagger
+from app.components import LeafImage, IMAGE_READ_ERRORS, PredictionFlagger, PredictionInterface
 from leafapp.config import MODEL_DIR
 from leafapp.labels import format_class_name
 from leafapp.predict import LeafClassifier
@@ -109,7 +109,7 @@ def build_ui(classifier):
             return NO_LEAF_MESSAGE + chart
         return chart
 
-    demo = gr.Interface(
+    demo = PredictionInterface(
         fn=predict,
         inputs=LeafImage(type="pil", label="Upload a leaf image"),
         outputs=gr.HTML(label="Top 5 Predictions"),
