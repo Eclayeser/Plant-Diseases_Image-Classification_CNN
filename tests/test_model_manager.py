@@ -1,95 +1,36 @@
-from pathlib import Path
+from unittest.mock import Mock
 import pytest
 from leafapp.model_manager import ModelManager
 
-class FakeClassifier:
-    """Simulates an ONNX classifier without loading real weights."""
-
-    def __init__(self, name):
-        self.name = name
-        self.calls = []
-
-    def top_k(self, image, k=5):
-        self.calls.append((image, k))
-        return [(self.name, 1.0)]
-
-def make_manager(tmp_path):
-    """Create three fake models and track which ones are loaded."""
+def test_model_loading_and_switching(tmp_path):
     model_dirs = {
-        "Model 1": tmp_path / "model-1",
-        "Model 2": tmp_path / "model-2",
-        "Model 3": tmp_path / "model-3",
+        f"Model {i}": tmp_path / f"model-{i}"
+        for i in range(1, 4)
     }
 
-    loaded = []
+    def load_classifier(path):
+        classifier = Mock()
+        classifier.top_k.return_value = [(path.name, 1.0)]
+        return classifier
 
-    def fake_loader(path):
-        path = Path(path)
-        loaded.append(path)
-        return FakeClassifier(path.name)
+    loader = Mock(side_effect=load_classifier)
+    manager = ModelManager(model_dirs, loader=loader)
+    image = object()
 
-    manager = ModelManager(
-        model_dirs=model_dirs,
-        loader=fake_loader,
-    )
+    loader.assert_not_called()
+    selections = [1, 1, 2, 3, 1]
 
-    return manager, model_dirs, loaded
-
-def test_models_are_loaded_on_demand(tmp_path):
-    """Creating the manager should not load all three models."""
-
-    manager, model_dirs, loaded = make_manager(tmp_path)
-    assert loaded == []
-    prediction = manager.top_k("Model 1", object())
-    assert prediction == [("model-1", 1.0)]
-    assert loaded == [model_dirs["Model 1"]]
-
-def test_reusing_model_does_not_reload_it(tmp_path):
-    """Repeated predictions with the same model reuse its session."""
-
-    manager, model_dirs, loaded = make_manager(tmp_path)
-
-    manager.top_k("Model 1", object())
-    manager.top_k("Model 1", object())
-
-    assert loaded == [model_dirs["Model 1"]]
-
-def test_switching_models_loads_correct_weights(tmp_path):
-    """Each selection must use its corresponding model."""
-
-    manager, model_dirs, loaded = make_manager(tmp_path)
-
-    first = manager.top_k("Model 1", object())
-    second = manager.top_k("Model 2", object())
-    third = manager.top_k("Model 3", object())
-
-    assert first == [("model-1", 1.0)]
-    assert second == [("model-2", 1.0)]
-    assert third == [("model-3", 1.0)]
-
-    assert loaded == [
-        model_dirs["Model 1"],
-        model_dirs["Model 2"],
-        model_dirs["Model 3"],
-    ]
-
-def test_switching_back_reloads_previous_model(tmp_path):
-    """Only the active classifier should be cached."""
-
-    manager, model_dirs, loaded = make_manager(tmp_path)
-
-    manager.top_k("Model 1", object())
-    manager.top_k("Model 2", object())
-    manager.top_k("Model 1", object())
-
-    assert loaded == [
-        model_dirs["Model 1"],
-        model_dirs["Model 2"],
-        model_dirs["Model 1"],
+    for i in selections:
+        assert manager.top_k(f"Model {i}", image) == [
+            (f"model-{i}", 1.0)
+        ]
+    assert [call.args[0] for call in loader.call_args_list] == [
+        model_dirs[f"Model {i}"] for i in [1, 2, 3, 1]
     ]
 
 def test_unknown_model_is_rejected(tmp_path):
-    manager, _, loaded = make_manager(tmp_path)
+    loader = Mock()
+    manager = ModelManager({"Model 1": tmp_path}, loader=loader)
     with pytest.raises(ValueError, match="Unknown model"):
-        manager.top_k("Model 4", object())
-    assert loaded == []
+        manager.top_k("Unknown", object())
+    loader.assert_not_called()
