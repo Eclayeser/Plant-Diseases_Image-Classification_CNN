@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 import gradio as gr
 from PIL import Image
-from app.components import LeafImage, IMAGE_READ_ERRORS
+from app.components import LeafImage, IMAGE_READ_ERRORS, ModelDropdown
 from leafapp.config import MODEL_DIR, MODEL_FILE, LABELS_FILE, MODEL_CONFIG_FILE, ROOT
 from leafapp.model_registry import load_model_registry
 from leafapp.model_manager import ModelManager
@@ -107,11 +107,14 @@ def build_model_selector(model_names, default_model=None):
         default_model = model_names[0]
     if default_model not in model_names:
         raise ValueError("Default model must be selectable")
-    return gr.Dropdown(
+    selector = ModelDropdown(
         choices=model_names, value=default_model,
         label="Classification Model", interactive=True,
     )
 
+    selector.reset_value = default_model
+    
+    return selector
 
 def format_predictions(predictions):
     """Render the prediction chart and the existing no-leaf warning."""
