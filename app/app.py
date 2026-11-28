@@ -122,6 +122,18 @@ def build_ui(classifier):
     )
     return demo
 
+def flag_batch_row(rows, row_number, flagger):
+    """Report an individual prediction from the batch table."""
+
+    if not rows or row_number is None or not 1 <= row_number <= len(rows):
+        raise gr.Error("Select a valid prediction row.")
+    
+    _, prediction, confidence = rows[int(row_number) - 1]
+
+    if not confidence:
+        raise gr.Error("This row does not contain a valid prediction.")
+
+    flagger.flag([f"{prediction}: {confidence}"], flag_option="Incorrect prediction")
 
 def build_batch_ui(classifier):
     """Build the tab that predicts many leaf images at once."""
@@ -134,6 +146,8 @@ def build_batch_ui(classifier):
         inputs=gr.File(file_count="multiple", file_types=["image"], type="filepath", label="Upload leaf images"),
         outputs=gr.Dataframe(
             headers=["File", "Prediction", "Confidence"],
+            type="array",
+            show_row_numbers=True,
             label="Predictions",
             column_widths=["30%", "38%", "32%"],
             wrap=True,
@@ -142,6 +156,21 @@ def build_batch_ui(classifier):
         api_name="predict_batch",
         **SHARED_SETTINGS,
     )
+
+    flagger = PredictionFlagger()
+    flagger.setup([gr.Textbox(label="Prediction", render=False)], ".gradio/flagged/batch")
+    with demo:
+        with gr.Row():
+            row_number = gr.Number(label="Row to flag", precision=0, minimum=1)
+            flag_button = gr.Button("Flag incorrect prediction")
+
+        flag_button.click(
+            fn=lambda rows, row: flag_batch_row(rows, row, flagger),
+            inputs=[demo.output_components[0], row_number],
+            outputs=None,
+            api_visibility="private",
+        )
+
     return demo
 
 
