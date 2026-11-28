@@ -1,3 +1,5 @@
+import pickle
+
 import pytest
 import torch
 
@@ -82,3 +84,25 @@ def test_noise_is_clamped_to_valid_pixels():
     image = torch.ones(3, 32, 32)  # bright pixels, so noise often pushes them past 1
     corrupted = Corrupt("noise", 3)(image)
     assert corrupted.max() <= 1 and corrupted.min() >= 0, "Noisy pixels should be clamped to [0, 1]"
+
+
+def test_jpeg_keeps_shape_and_changes_a_detailed_image():
+    image = torch.rand(3, 32, 32, generator=torch.Generator().manual_seed(0))  # random detail
+    compressed = Corrupt("jpeg", 3)(image)
+    assert compressed.shape == image.shape, "JPEG should keep the image shape"
+    assert not torch.allclose(compressed, image, atol=0.01), "Quality 5 should visibly change a detailed image"
+
+
+def test_lower_jpeg_quality_loses_more_detail():
+    image = torch.rand(3, 32, 32, generator=torch.Generator().manual_seed(0))
+    mild = (Corrupt("jpeg", 1)(image) - image).abs().mean()
+    strong = (Corrupt("jpeg", 3)(image) - image).abs().mean()
+    assert strong > mild, "Lower quality should change the image more"
+
+
+@pytest.mark.parametrize("name", ["brightness", "rotation", "blur", "noise", "jpeg"])
+def test_every_corruption_can_be_pickled(name):
+    corrupt = Corrupt(name, 2)
+    restored = pickle.loads(pickle.dumps(corrupt))
+    image = make_image(0.5)
+    assert torch.equal(restored(image), corrupt(image)), "A pickled corruption should behave the same"

@@ -1,6 +1,8 @@
 """Image corruptions for robustness evaluation, applied to tensors in [0, 1] before normalisation."""
-import torch
+import io
 
+import torch
+from PIL import Image
 from torchvision.transforms import functional as F
 
 SEVERITIES = (1, 2, 3)
@@ -10,6 +12,7 @@ BRIGHTNESS_FACTORS = (0.7, 0.5, 0.3)   # darker; training covered about 0.8 to 1
 ROTATION_DEGREES = (15, 30, 45)        # training covered up to 15
 BLUR_SIGMAS = (1.0, 2.0, 3.0)
 NOISE_STDS = (0.05, 0.1, 0.2)
+JPEG_QUALITIES = (30, 15, 5)
 
 
 def _brightness(image, severity, generator):
@@ -30,12 +33,19 @@ def _noise(image, severity, generator):
     noise = torch.randn(image.shape, generator=generator) * NOISE_STDS[severity - 1]
     return image + noise
 
+def _jpeg(image, severity, generator):
+    buffer = io.BytesIO()  # an in-memory file, so nothing is written to disk
+    F.to_pil_image(image).save(buffer, format="JPEG", quality=JPEG_QUALITIES[severity - 1])
+    buffer.seek(0)
+    return F.to_tensor(Image.open(buffer).convert("RGB"))
+
 
 CORRUPTIONS = {
     "brightness": _brightness,
     "rotation": _rotation,
     "blur": _blur,
-        "noise": _noise,
+    "noise": _noise,
+    "jpeg": _jpeg,
 }
 
 
