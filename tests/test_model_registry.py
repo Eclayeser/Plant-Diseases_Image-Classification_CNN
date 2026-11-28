@@ -2,68 +2,36 @@ import json
 import pytest
 from leafapp.model_registry import load_model_registry
 
+MODELS = [
+    {"name": f"Model {i}", "model_id": f"model-{i}"}
+    for i in range(1, 4)
+]
+
 def test_load_legacy_single_model(tmp_path):
-    """Existing deployments with one model remain supported."""
     path = tmp_path / "model.lock.json"
-
-    path.write_text(json.dumps({
-        "model_id": "model-a",
-    }))
-
-    registry = load_model_registry(path)
-
-    assert registry == {
-        "model_id": "model-a",
-        "models": [
-            {"name": "Default", "model_id": "model-a"}
-        ],
+    path.write_text(json.dumps({"model_id": "model-1"}))
+    assert load_model_registry(path) == {
+        "model_id": "model-1",
+        "models": [{"name": "Default", "model_id": "model-1"}],
     }
 
 def test_load_three_models(tmp_path):
-    """A configuration can register three selectable models."""
     path = tmp_path / "model.lock.json"
+    registry = {"model_id": "model-1", "models": MODELS}
+    path.write_text(json.dumps(registry))
+    assert load_model_registry(path) == registry
 
-    models = [
-        {"name": "Model 1", "model_id": "model-a"},
-        {"name": "Model 2", "model_id": "model-b"},
-        {"name": "Model 3", "model_id": "model-c"},
-    ]
+@pytest.mark.parametrize("models, error", [
+    ([MODELS[0], {**MODELS[1], "name": "Model 1"}], "duplicate"),
+    ([MODELS[1]], "default"),
+])
 
+def test_invalid_registry(tmp_path, models, error):
+    path = tmp_path / "model.lock.json"
     path.write_text(json.dumps({
-        "model_id": "model-a",
+        "model_id": "model-1",
         "models": models,
     }))
-
-    registry = load_model_registry(path)
-
-    assert registry["model_id"] == "model-a"
-    assert registry["models"] == models
-
-def test_reject_duplicate_model_names(tmp_path):
-    """Dropdown options must have unique names."""
-    path = tmp_path / "model.lock.json"
-
-    path.write_text(json.dumps({
-        "model_id": "model-a",
-        "models": [
-            {"name": "Model 1", "model_id": "model-a"},
-            {"name": "Model 1", "model_id": "model-b"},
-        ],
-    }))
-
-    with pytest.raises(ValueError, match="duplicate"):
-        load_model_registry(path)
-
-def test_default_model_must_be_registered(tmp_path):
-    """The default model must also appear among selectable models."""
-    path = tmp_path / "model.lock.json"
-
-    path.write_text(json.dumps({
-        "model_id": "model-a",
-        "models": [
-            {"name": "Model 2", "model_id": "model-b"}
-        ],
-    }))
-
-    with pytest.raises(ValueError, match="default"):
+    
+    with pytest.raises(ValueError, match=error):
         load_model_registry(path)
