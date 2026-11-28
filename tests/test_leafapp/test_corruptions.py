@@ -35,3 +35,23 @@ def test_unknown_corruption_is_rejected():
 def test_invalid_severity_is_rejected(severity):
     with pytest.raises(ValueError, match="severity must be one of"):
         Corrupt("brightness", severity)
+
+
+def test_rotation_fills_the_corners_with_black():
+    image = torch.ones(3, 32, 32)
+    rotated = Corrupt("rotation", 3)(image)  # 45 degrees
+    assert rotated[:, 0, 0].eq(0).all(), "The corner rotated out of view should be black"
+    assert rotated[:, 16, 16].eq(1).all(), "The centre should still be image content"
+
+
+def test_blur_spreads_a_bright_pixel_to_its_neighbours():
+    image = torch.zeros(3, 32, 32)
+    image[:, 16, 16] = 1.0
+    blurred = Corrupt("blur", 2)(image)
+    assert blurred[:, 16, 16].max() < 1.0, "The bright pixel should lose some of its brightness"
+    assert blurred[:, 16, 17].min() > 0.0, "Its neighbours should get some of it"
+
+
+def test_blur_leaves_a_flat_image_unchanged():
+    image = torch.full((3, 32, 32), 0.6)
+    assert torch.allclose(Corrupt("blur", 3)(image), image), "Blurring a single colour changes nothing"

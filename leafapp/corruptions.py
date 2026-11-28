@@ -1,18 +1,34 @@
 """Image corruptions for robustness evaluation, applied to tensors in [0, 1] before normalisation."""
 import torch
 
+from torchvision.transforms import functional as F
+
 SEVERITIES = (1, 2, 3)
 
 # One value per severity level (1, 2, 3).
 BRIGHTNESS_FACTORS = (0.7, 0.5, 0.3)   # darker; training covered about 0.8 to 1.2
+ROTATION_DEGREES = (15, 30, 45)        # training covered up to 15
+BLUR_SIGMAS = (1.0, 2.0, 3.0)
 
 
 def _brightness(image, severity, generator):
     return image * BRIGHTNESS_FACTORS[severity - 1]
 
 
+def _rotation(image, severity, generator):
+    return F.rotate(image, ROTATION_DEGREES[severity - 1])
+
+
+def _blur(image, severity, generator):
+    sigma = BLUR_SIGMAS[severity - 1]
+    kernel_size = 2 * round(3 * sigma) + 1  # odd, covers about 3 sigma either side
+    return F.gaussian_blur(image, kernel_size=kernel_size, sigma=sigma)
+
+
 CORRUPTIONS = {
     "brightness": _brightness,
+    "rotation": _rotation,
+    "blur": _blur,
 }
 
 
