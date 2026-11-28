@@ -55,3 +55,30 @@ def test_blur_spreads_a_bright_pixel_to_its_neighbours():
 def test_blur_leaves_a_flat_image_unchanged():
     image = torch.full((3, 32, 32), 0.6)
     assert torch.allclose(Corrupt("blur", 3)(image), image), "Blurring a single colour changes nothing"
+
+
+def test_noise_is_the_same_for_the_same_seed():
+    image = make_image(0.5)
+    first = Corrupt("noise", 2, seed=7)(image)
+    second = Corrupt("noise", 2, seed=7)(image)
+    assert torch.equal(first, second), "The same seed should give identical noise"
+
+
+def test_noise_differs_for_a_different_seed():
+    image = make_image(0.5)
+    assert not torch.equal(
+        Corrupt("noise", 2, seed=7)(image), Corrupt("noise", 2, seed=8)(image)
+    ), "A different seed should give different noise"
+
+
+def test_stronger_noise_moves_pixels_further():
+    image = torch.full((3, 64, 64), 0.5)
+    mild = (Corrupt("noise", 1)(image) - image).abs().mean()
+    strong = (Corrupt("noise", 3)(image) - image).abs().mean()
+    assert strong > mild, "Higher severity should add more noise"
+
+
+def test_noise_is_clamped_to_valid_pixels():
+    image = torch.ones(3, 32, 32)  # bright pixels, so noise often pushes them past 1
+    corrupted = Corrupt("noise", 3)(image)
+    assert corrupted.max() <= 1 and corrupted.min() >= 0, "Noisy pixels should be clamped to [0, 1]"

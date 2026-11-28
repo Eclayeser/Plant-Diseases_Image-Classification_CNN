@@ -9,6 +9,7 @@ SEVERITIES = (1, 2, 3)
 BRIGHTNESS_FACTORS = (0.7, 0.5, 0.3)   # darker; training covered about 0.8 to 1.2
 ROTATION_DEGREES = (15, 30, 45)        # training covered up to 15
 BLUR_SIGMAS = (1.0, 2.0, 3.0)
+NOISE_STDS = (0.05, 0.1, 0.2)
 
 
 def _brightness(image, severity, generator):
@@ -25,10 +26,16 @@ def _blur(image, severity, generator):
     return F.gaussian_blur(image, kernel_size=kernel_size, sigma=sigma)
 
 
+def _noise(image, severity, generator):
+    noise = torch.randn(image.shape, generator=generator) * NOISE_STDS[severity - 1]
+    return image + noise
+
+
 CORRUPTIONS = {
     "brightness": _brightness,
     "rotation": _rotation,
     "blur": _blur,
+        "noise": _noise,
 }
 
 
