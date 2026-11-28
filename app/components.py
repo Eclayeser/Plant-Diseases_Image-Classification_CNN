@@ -31,18 +31,28 @@ class PredictionFlagger(gr.CSVLogger):
         return count
 
 class PredictionInterface(gr.Interface):
-    """Restore flag buttons after a successful prediction."""
+    """Provide flagging notifications and reset button behaviour."""
 
     def attach_flagging_events(self, flag_btns, _clear_btn, _submit_event):
-        super().attach_flagging_events(
-            flag_btns, _clear_btn, _submit_event
-        )
+        from gradio.flagging import FlagMethod
 
-        for button in flag_btns or []:
-            _submit_event.success(
-                fn=lambda label=button.value: gr.Button(value=label, interactive=True),
-                inputs=None,
+        for button, (label, value) in zip(flag_btns or [], self.flagging_options):
+            flag_method = FlagMethod(self.flagging_callback, label, value)
+            
+            button.click(
+                fn=flag_method,
+                inputs=self.input_components + self.output_components,
                 outputs=button,
-                queue=False,
+                preprocess=False,
+                queue=True,
                 api_visibility="private",
             )
+
+            for event in (_clear_btn.click, _submit_event.success):
+                event(
+                    fn=flag_method.reset,
+                    inputs=None,
+                    outputs=button,
+                    queue=False,
+                    api_visibility="private",
+                )
