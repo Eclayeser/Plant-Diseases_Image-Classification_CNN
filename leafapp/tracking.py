@@ -33,6 +33,17 @@ def validate_issue_id(value):
     return value
 
 
+def add_tracking_args(
+    parser,
+    responsible_required=True,
+    responsible_help="Name who is responsible for / triggered the run.",
+):
+    """Add the ClearML tracking arguments shared by the entry points: --responsible, --run-type and --issue-id."""
+    parser.add_argument("--responsible", required=responsible_required, choices=NAMES, help=responsible_help)
+    parser.add_argument("--run-type", choices=RUN_TYPES, default="debugging", help="Describe the purpose of the run.")
+    parser.add_argument("--issue-id", default="", type=validate_issue_id, help="Pin issue identifier in format 'SGP-XXX'")
+
+
 def initialise_task(
     config: Mapping[str, Any],
     project_name: str,
