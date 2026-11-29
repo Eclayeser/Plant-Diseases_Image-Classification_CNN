@@ -582,3 +582,8 @@ Approximate share of AI-generated code: 60%.
 - Tests: written by Claude, reviewed and run by me; I found and fixed the blur test's image size after it failed.
 - I ran the test-set and robustness evaluations; Claude read the reports and CSVs and drafted the write-up, which I reviewed and edited.
 - Approximate share of AI-generated code: 65%; approximate share of AI-generated text: 60% (write-up).
+
+## notebooks/eda.ipynb (SGP-70, Reon Carroll-Ito)
+
+- Claude helped debug the coding cell for the class-share comparison matrix.
+- Approximate share of AI-generated code: 15%
