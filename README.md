@@ -16,7 +16,9 @@ A web app that identifies plant diseases from a photo of a leaf. For a single ph
 | Gul Nil Kayalioglu | [nilkayalioglu](https://github.com/nilkayalioglu) |
 | Mario Westphalen Cavicchioli | [MarioCavicchioli](https://github.com/MarioCavicchioli) |
 
-## Links
+## Main Links
+
+The full list of project links is in [`ProjectLinks.md`](ProjectLinks.md).
 
 - **Repository:** https://github.com/Eclayeser/Plant-Diseases_Image-Classification_CNN
 - **Live app:** https://plant-disease-classifier-4r08.onrender.com (free tier: the first visit after 15 idle minutes takes about a minute)
@@ -124,7 +126,16 @@ and paste the API credentials from the ClearML WebUI (Profile Settings > Workspa
 
 ### Tags
 
-Each task is tagged with `@run-type:<type>`, `@model:<model type>` and `@responsible:<name>`, plus `@issue:<id>` when `--issue-id` is given. Training tasks also get `@config-name:<config name>`, and evaluation tasks get `@task-type:evaluate.py` and `@split:<split>`. Filter the task list by these tags, e.g. `@run-type:production` for the final runs.
+Every task is tagged automatically, so the ClearML task list can be filtered to find a run quickly (click the filter icon in the **Tags** column):
+
+| Tag | Added to | Use it to find |
+|---|---|---|
+| `@run-type:<type>` | all tasks | e.g. `@run-type:production` for the final runs |
+| `@issue:<id>` | tasks run with `--issue-id` | all runs for one Linear issue, e.g. `@issue:SGP-81` |
+| `@model:<model type>` | all tasks | runs of one architecture, e.g. `@model:ResNet18` |
+| `@responsible:<name>` | all tasks | runs by one team member |
+| `@config-name:<config name>` | training tasks | runs of one config file |
+| `@task-type:evaluate.py`, `@split:<split>` | evaluation tasks | evaluations, e.g. `@split:test` for the test-set results (SGP-74) |
 
 ## Training the model
 
@@ -133,7 +144,7 @@ python train.py --config configs/prototype.yaml --responsible "<your name>"
 ```
 
 - All settings (data, model, hyperparameters, `seed`) come from the config file. `configs/prototype.yaml` is a short 5-epoch run, and it is also the default if `--config` is left out.
-- `--responsible` must be one of the team member names. `--issue-id` (optional) links the run to a Linear issue.
+- `--responsible` must be one of the team members or a marker (the accepted names are listed in `NAMES` in `leafapp/tracking.py`). `--issue-id` (optional) links the run to a Linear issue.
 - `--run-type` (default `debugging`) describes the purpose of the run and is saved as the `@run-type:<type>` tag in ClearML, so runs can be filtered by it:
 
 | Run type | When to use it |
@@ -144,22 +155,15 @@ python train.py --config configs/prototype.yaml --responsible "<your name>"
 | `production` | The final run with the chosen model and settings. |
 
 - `--save-interval` (default 5) sets how often a checkpoint is saved. The best (lowest validation loss) and final checkpoints are always saved to `outputs/models/` and uploaded to ClearML.
-- Useful config options: `normalize` (`false`, `imagenet` or `plant_village`), `augment` (on by default), `patience` and `min_delta` for early stopping, `optimizer` (`AdamW` by default, see SGP-27).
+- Useful config options: `normalize` (`false`, `imagenet` or `plant_village`), `augment` (on by default), `patience` and `min_delta` for early stopping, `optimizer` (`AdamW` by default).
 - Same-seed runs gave identical results in our GPU tests (`cudnn.deterministic` is on), but results may differ across hardware and PyTorch/CUDA versions.
-
-Load a saved checkpoint in Python:
-
-```python
-from leafapp.checkpoints import load_checkpoint
-model, class_names, history_metrics, config = load_checkpoint("outputs/models/<file>.pt")
-```
 
 ## Evaluate a trained model
 
 ### From a local checkpoint
 ```bash
 python evaluate.py --checkpoint outputs/models/basiccnn_20261105-184800_a3f9c1.pt --responsible "<your name>"
-python evaluate.py --checkpoint outputs/models/basiccnn_20261105-184800_a3f9c1.pt --responsible "<your name>" --split test --run-type comparison --issue-id SGP-33
+python evaluate.py --checkpoint outputs/models/basiccnn_20261105-184800_a3f9c1.pt --responsible "<your name>" --split test --run-type comparison --issue-id
 ```
 Replace the filename with your own checkpoint from `outputs/models/`. `--responsible`, `--run-type` and `--issue-id` work the same as for training (see [Training the model](#training-the-model)).
 
@@ -194,7 +198,7 @@ There are two ways to run the app. Both serve `app/app.py` with the same ONNX
 model, which is pinned in `deployment/model.lock.json` and downloaded from
 ClearML. Both need ClearML credentials (see [Running ClearML](#running-clearml)).
 
-### Option 1: Local (SGP-5)
+### Option 1: Local
 
 Runs the app on your machine at http://localhost:8080.
 
@@ -213,7 +217,7 @@ bash deployment/run_local.sh
 Each run downloads the pinned model, then starts the app. For more detail, see
 the [Local Deployment Guide](deployment/LOCAL_DEPLOYMENT.md).
 
-### Option 2: Cloud on Render (SGP-49)
+### Option 2: Cloud on Render 
 
 Live at: https://plant-disease-classifier-4r08.onrender.com
 
@@ -244,7 +248,7 @@ Live at: https://plant-disease-classifier-4r08.onrender.com
 To roll back, set the previous model ID (from the git history of
 `model.lock.json`) and merge to `main`.
 
-### Example images (SGP-64)
+### Example images 
 
 The app shows a gallery of example leaf images from `app/gallery/`, so users
 can click one to get a prediction without uploading their own. The script
