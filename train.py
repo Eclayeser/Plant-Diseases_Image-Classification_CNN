@@ -249,6 +249,88 @@ def apply_training_defaults(cfg: dict) -> None:
         model.setdefault("dropout_p", DEFAULT_DROPOUT_P)
 
 
+def start_training_task(run, config_path, responsible, run_type, issue_id):
+    """Load the config, connect it to a new ClearML task and keep the connected config on the run."""
+    run.cfg = load_config(ROOT / config_path)
+    apply_training_defaults(run.cfg)
+
+    config_name = Path(config_path).stem
+    tags = build_tags(
+        run_type=run_type,
+        model_type=run.cfg["model"]["type"],
+        responsible=responsible,
+        task_type="train.py",
+        issue_id=issue_id,
+        extra=[f"@config-name:{config_name}"],
+    )
+    run.task, run.cfg = initialise_task(
+        config=run.cfg,
+        project_name=PROJECT_NAME,
+        task_name=f"{run.cfg['model']['type']} - {config_name}",
+        tags=tags,
+    )
+    # Use the connected config so edits made to a cloned ClearML task take effect.
+    run.cfg["train"]["patience"] = parse_patience(run.cfg["train"]["patience"])
+    run.cfg["train"]["epochs"] = parse_epochs(run.cfg["train"]["epochs"])
+
+
+def set_seed(seed):
+    """Seed PyTorch and make cuDNN deterministic so runs with the same seed repeat."""
+    torch.manual_seed(seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+
+
+def load_training_data(run):
+    """Return the training and validation loaders, and keep the class names on the run."""
+    data = run.cfg["data"]
+    train_loader, val_loader, _, run.class_names = get_loaders(
+        fraction=data["fraction"],
+        image_size=data["image_size"],
+        batch_size=data["batch_size"],
+        seed=run.cfg["seed"],
+        normalize=data["normalize"],
+        augment=data["augment"],
+        num_workers=data["num_workers"],
+    )
+    return train_loader, val_loader
+
+
+def choose_device():
+    """Return the GPU if one is available, otherwise the CPU, and print which is used."""
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if device.type == "cuda":
+        print(f"Training device: GPU ({torch.cuda.get_device_name(device)})")
+    else:
+        print("Training device: CPU (CUDA unavailable; falling back to CPU)")
+    return device
+
+
+def empty_history():
+    """Return the per-epoch metric history with an empty list for each split."""
+    return {
+        metric: {"training": [], "validation": []}
+        for metric in ("losses", "accuracies", "f1s")
+    }
+
+
+def set_checkpoint_paths(run):
+    """Create the checkpoint directory and give the run unique final and best checkpoint paths."""
+    timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    run_id = uuid.uuid4().hex[:6]
+    checkpoint_dir = ROOT / run.cfg["train"]["checkpoint_dir"]
+    checkpoint_dir.mkdir(parents=True, exist_ok=True)
+    run.checkpoint_path = checkpoint_dir / f"{run.cfg['model']['type'].lower()}_{timestamp}_{run_id}.pt"
+    run.best_checkpoint_path = run.checkpoint_path.with_name(f"{run.checkpoint_path.stem}_best.pt")
+
+
+def make_early_stopping(train_cfg):
+    """Return an EarlyStopping tracker, or None when patience is not set."""
+    if train_cfg["patience"] is None:
+        return None
+    return EarlyStopping(patience=train_cfg["patience"], min_delta=train_cfg["min_delta"])
+
+
 def main(config_path, responsible, run_type, issue_id, checkpoint_interval=DEFAULT_CHECKPOINT_INTERVAL):
     """
     Create a ClearML task and train a model using the config at config_path.
@@ -260,86 +342,22 @@ def main(config_path, responsible, run_type, issue_id, checkpoint_interval=DEFAU
     """
     run = TrainingRun()
     try:
-        run.cfg = load_config(ROOT / config_path)
-        apply_training_defaults(run.cfg)
-
-        config_name = Path(config_path).stem
-        tags = build_tags(
-            run_type=run_type,
-            model_type=run.cfg["model"]["type"],
-            responsible=responsible,
-            task_type="train.py",
-            issue_id=issue_id,
-            extra=[f"@config-name:{config_name}"]
-        )
-
-        run.task, run.cfg = initialise_task(
-            config=run.cfg,
-            project_name=PROJECT_NAME,
-            task_name=f"{run.cfg['model']['type']} - {config_name}",
-            tags=tags,
-        )
-        # Use the connected config so edits made to a cloned ClearML task take effect.
-        data, model_settings = run.cfg["data"], run.cfg["model"]
-        run.cfg["train"]["patience"] = parse_patience(run.cfg["train"]["patience"])
-        run.cfg["train"]["epochs"] = parse_epochs(run.cfg["train"]["epochs"])
+        start_training_task(run, config_path, responsible, run_type, issue_id)
         logger = run.task.get_logger()
 
-        torch.manual_seed(run.cfg["seed"])
-        torch.backends.cudnn.deterministic = True
-        torch.backends.cudnn.benchmark = False
-        train_loader, val_loader, _, run.class_names = get_loaders(
-            fraction=data["fraction"],
-            image_size=data["image_size"],
-            batch_size=data["batch_size"],
-            seed=run.cfg["seed"],
-            normalize=data["normalize"],
-            augment=data["augment"],
-            num_workers=data["num_workers"],
-        )
-
-        run.model = build_model(model_settings, data, run.class_names)
-
-        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        if device.type == "cuda":
-            print(f"Training device: GPU ({torch.cuda.get_device_name(device)})")
-        else:
-            print("Training device: CPU (CUDA unavailable; falling back to CPU)")
+        set_seed(run.cfg["seed"])
+        train_loader, val_loader = load_training_data(run)
+        run.model = build_model(run.cfg["model"], run.cfg["data"], run.class_names)
+        device = choose_device()
         run.model.to(device)
         optimizer = choose_optimizer(run.model.parameters(), run.cfg["train"])
 
-        # metrics which are to record per-epoch
-        run.history_metrics = {
-            "losses": {
-                "training": [],
-                "validation": []
-            },
-            "accuracies": {
-                "training": [],
-                "validation": []
-            },
-            "f1s": {
-                "training": [],
-                "validation": []
-            }
-        }
-
+        run.history_metrics = empty_history()
         criterion = nn.CrossEntropyLoss()
-
-        timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        run_id = uuid.uuid4().hex[:6]
-        checkpoint_dir = ROOT / run.cfg["train"]["checkpoint_dir"]
-        checkpoint_dir.mkdir(parents=True, exist_ok=True)
-        run.checkpoint_path = checkpoint_dir / f"{run.cfg['model']['type'].lower()}_{timestamp}_{run_id}.pt"
-        run.best_checkpoint_path = run.checkpoint_path.with_name(
-            f"{run.checkpoint_path.stem}_best.pt"
-        )
+        set_checkpoint_paths(run)
         best_validation_loss = float("inf")
         patience = run.cfg["train"]["patience"]
-        if patience is not None:
-            early_stopping = EarlyStopping(patience=patience, min_delta=run.cfg["train"]["min_delta"])
-        else:
-            early_stopping = None
+        early_stopping = make_early_stopping(run.cfg["train"])
 
         for epoch in range(run.cfg["train"]["epochs"]):
             train_epoch_metrics = train_one_epoch(run.model, train_loader, criterion, optimizer, device)
