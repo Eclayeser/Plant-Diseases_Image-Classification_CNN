@@ -1,0 +1,66 @@
+---   Checkpoint: C:\Users\cavic\.clearml\cache\storage_manager\global\88098c429550048b80879b5fe24c81cb.basiccnn_20261126-103044_c140c5_best.pt | Data Set Chosen: TEST   ---
+- Top-1 Accuracy: 0.9673
+- Top-3 Accuracy: 0.996393
+- Top-5 Accuracy: 0.998798
+- Macro Precision: 0.962603
+- Macro Recall: 0.950726
+- Macro F1: 0.955359
+
+ Per-Class Metrics:
+                                               precision    recall  f1-score   support
+
+                           Apple___Apple_scab       0.95      0.85      0.90        94
+                            Apple___Black_rot       0.93      1.00      0.96        93
+                     Apple___Cedar_apple_rust       1.00      0.98      0.99        41
+                              Apple___healthy       0.96      0.92      0.94       247
+                    Background_without_leaves       0.98      0.97      0.98       171
+                          Blueberry___healthy       0.96      1.00      0.98       226
+                      Cherry___Powdery_mildew       0.97      0.99      0.98       158
+                             Cherry___healthy       0.98      0.98      0.98       128
+   Corn___Cercospora_leaf_spot Gray_leaf_spot       0.92      0.78      0.85        77
+                           Corn___Common_rust       0.99      1.00      1.00       179
+                  Corn___Northern_Leaf_Blight       0.89      0.98      0.93       147
+                               Corn___healthy       0.99      0.98      0.99       174
+                            Grape___Black_rot       0.96      0.98      0.97       177
+                 Grape___Esca_(Black_Measles)       1.00      0.97      0.98       207
+   Grape___Leaf_blight_(Isariopsis_Leaf_Spot)       0.97      1.00      0.98       161
+                              Grape___healthy       0.98      0.98      0.98        63
+     Orange___Haunglongbing_(Citrus_greening)       0.99      1.00      0.99       826
+                       Peach___Bacterial_spot       0.98      0.98      0.98       345
+                              Peach___healthy       0.96      0.98      0.97        54
+                Pepper,_bell___Bacterial_spot       0.97      0.95      0.96       149
+                       Pepper,_bell___healthy       0.96      0.97      0.97       222
+                        Potato___Early_blight       0.98      0.97      0.98       150
+                         Potato___Late_blight       0.96      0.91      0.94       150
+                             Potato___healthy       0.94      0.65      0.77        23
+                          Raspberry___healthy       1.00      0.96      0.98        55
+                            Soybean___healthy       0.98      0.99      0.98       764
+                      Squash___Powdery_mildew       0.98      0.99      0.98       276
+                     Strawberry___Leaf_scorch       0.98      0.98      0.98       166
+                         Strawberry___healthy       1.00      0.97      0.99        68
+                      Tomato___Bacterial_spot       0.95      0.98      0.97       319
+                        Tomato___Early_blight       0.89      0.85      0.87       150
+                         Tomato___Late_blight       0.89      0.94      0.91       287
+                           Tomato___Leaf_Mold       1.00      0.88      0.94       143
+                  Tomato___Septoria_leaf_spot       0.94      0.93      0.94       266
+Tomato___Spider_mites Two-spotted_spider_mite       0.95      0.95      0.95       252
+                         Tomato___Target_Spot       0.94      0.92      0.93       211
+       Tomato___Tomato_Yellow_Leaf_Curl_Virus       0.99      0.99      0.99       804
+                 Tomato___Tomato_mosaic_virus       0.88      1.00      0.93        56
+                             Tomato___healthy       0.99      0.97      0.98       239
+
+                                     accuracy                           0.97      8318
+                                    macro avg       0.96      0.95      0.96      8318
+                                 weighted avg       0.97      0.97      0.97      8318
+
+ Most Confused Pairs (true -> predicted):
+ - Corn___Cercospora_leaf_spot Gray_leaf_spot -> Corn___Northern_Leaf_Blight: 16
+ - Tomato___Early_blight -> Tomato___Late_blight: 9
+ - Tomato___Late_blight -> Tomato___Early_blight: 8
+ - Tomato___Spider_mites Two-spotted_spider_mite -> Tomato___Target_Spot: 6
+ - Tomato___Leaf_Mold -> Tomato___Septoria_leaf_spot: 6
+
+==============================   Diagrams   ==============================
+ - Training Curve (Historical Metrics): outputs\diagrams\basiccnn---cnn_wider_early_stopping_full_seed44_patience8_num_workers6_6c0a69_best_checkpoint_test_2026-11-28_21-10-05_training_curve.png
+ - Confusion Matrix: outputs\diagrams\basiccnn---cnn_wider_early_stopping_full_seed44_patience8_num_workers6_6c0a69_best_checkpoint_test_2026-11-28_21-10-05_confusion_matrix.png
+ - Misclassified Images: outputs\diagrams\basiccnn---cnn_wider_early_stopping_full_seed44_patience8_num_workers6_6c0a69_best_checkpoint_test_2026-11-28_21-10-05_misclassified_grid.png
