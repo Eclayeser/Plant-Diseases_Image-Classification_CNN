@@ -73,10 +73,6 @@ How the files group into functional parts. Each module's docstrings describe the
 ## 5. Prediction feedback
 
 Users can flag incorrect predictions from either interface.
-Reports are stored locally as CSV files under `.gradio/flagged/`
-and contain the model name, prediction results, confidence scores,
-flag reason and timestamp. Uploaded images and filenames are not retained.
+Reports are stored locally as CSV files under `.gradio/flagged/` and contain the model name, prediction results, confidence scores, flag reason and timestamp. Uploaded images and filenames are not retained.
 
-**Deployment limitation:** Render's free tier uses an ephemeral
-filesystem, so reports may be lost when the service restarts or
-is redeployed. Reliable feedback retention would require persistent storage.
+**Deployment limitation:** Render's free tier uses an ephemeral filesystem, so reports may be lost when the service restarts or is redeployed. Reliable feedback retention would require persistent storage.
