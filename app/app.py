@@ -117,7 +117,7 @@ def reset_single_flagging():
 def build_ui(classifier):
     """Build the Gradio interface"""
 
-    def predict(image, _previous_prediction=None):
+    def predict(image):
         if image is None:
             return None, gr.update(samples=[], visible=False), None
 
@@ -147,12 +147,12 @@ def build_ui(classifier):
         render=False,
     )
 
-    prediction_state = gr.State(value=None)
+    prediction_output = gr.Textbox(label="Prediction report", visible=False, interactive=False)
 
     demo = gr.Interface(
         fn=predict,
-        inputs=[LeafImage(type="pil", label="Upload a leaf image"), prediction_state],
-        outputs=[gr.HTML(label="Top 5 Predictions"), examples_dataset, prediction_state],
+        inputs=LeafImage(type="pil", label="Upload a leaf image"),
+        outputs=[gr.HTML(label="Top 5 Predictions"), examples_dataset, prediction_output],
         description=f"Upload a plant leaf image to identify its disease, or pick one from the gallery below. {DISCLAIMER}",
         examples=[[str(path)] for path in sorted(GALLERY_DIR.glob("*.jpg"))],
         cache_examples=False,
@@ -170,7 +170,7 @@ def build_ui(classifier):
         flag_button = gr.Button("Flag incorrect prediction", visible=False)
         clear_button.click(
             fn=reset_single_flagging,
-            outputs=[examples_dataset, prediction_state, flag_button],
+            outputs=[examples_dataset, prediction_output, flag_button],
             queue=False,
             api_visibility="private",
         )
@@ -184,7 +184,7 @@ def build_ui(classifier):
 
         flag_button.click(
             fn=lambda prediction: flag_single_prediction(prediction, flagger),
-            inputs=prediction_state,
+            inputs=prediction_output,
             outputs=None,
             api_visibility="private",
         )

@@ -555,3 +555,28 @@ def test_single_flag_records_readable_predictions(tmp_path):
     assert html not in rows[1]
     assert "Tomato - Leaf Mold: 60.0%" in rows[1][0]
     assert len(rows[1][0].split("; ")) == 5
+
+def test_flag_uses_browser_prediction_output():
+    """Flagging reads the prediction delivered alongside the chart."""
+    demo = build_ui(FakeClassifier(PREDICTIONS))
+    prediction_output = demo.output_components[2]
+
+    assert isinstance(prediction_output, gr.Textbox)
+    assert prediction_output.visible is False
+    assert len(demo.input_components) == 1
+
+    flag_button = next(
+        block for block in demo.blocks.values()
+        if isinstance(block, gr.Button)
+        and block.value == "Flag incorrect prediction"
+    )
+
+    flag_event = next(
+        dependency for dependency in demo.config["dependencies"]
+        if any(
+            target[0] == flag_button._id and target[1] == "click"
+            for target in dependency["targets"]
+        )
+    )
+
+    assert flag_event["inputs"] == [prediction_output._id]
