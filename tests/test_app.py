@@ -217,7 +217,7 @@ def test_multi_model_interfaces(tmp_path, monkeypatch):
     assert examples["visible"] is False
     assert examples["samples"] == []
     assert prediction_text is None
-    assert batch.fn([], "Model 1") == []
+    assert batch.fn([], "Model 1") == ([], None)
     assert loaded == []
 
     image = Image.new("RGB", (32, 32), "green")
@@ -225,13 +225,16 @@ def test_multi_model_interfaces(tmp_path, monkeypatch):
     chart, _, report = single.fn(image, "Model 2")
     assert "Tomato - model-1" in chart
     assert "Tomato - model-1" in report
+    assert report.startswith("Model: Model 2 | ")
     assert "Tomato - model-0" in single.fn(image, "Model 1")[0]
 
     path = save_leaf_image(tmp_path, "leaf.jpg")
 
-    assert batch.fn([str(path)], "Model 3") == [
+    rows, model = batch.fn([str(path)], "Model 3")
+    assert rows == [
         ["leaf.jpg", "Tomato - model-2", "100.0%"]
     ]
+    assert model == "Model 3"
 
     assert loaded == [
         model_root / "model-1",
@@ -510,7 +513,8 @@ def test_build_batch_ui_returns_interface(tmp_path):
     assert demo.title == APP_TITLE
     assert demo.article == ABOUT_MODELS
 
-    rows = demo.fn([str(path)])
+    rows, model = demo.fn([str(path)])
+    assert model == "Single model"
 
     assert rows == [["leaf.jpg", "Tomato - Leaf Mold", "60.0%"]]
 
@@ -704,9 +708,9 @@ def test_flag_batch_prediction(tmp_path):
         ["leaf2.jpg", "Apple - Apple scab", "82%"],
     ]
 
-    flag_batch_row(rows, 2, flagger)
+    flag_batch_row(rows, 2, flagger, "ResNet18")
     report = next(tmp_path.glob("*.csv")).read_text()
-    assert "Apple - Apple scab: 82%" in report
+    assert "Model: ResNet18 | Apple - Apple scab: 82%" in report
     assert "Tomato - healthy" not in report
     assert "leaf2.jpg" not in report
 
@@ -721,7 +725,7 @@ def test_reject_invalid_batch_flag(rows, row_number):
     from unittest.mock import Mock
     flagger = Mock()
     with pytest.raises(gr.Error):
-        flag_batch_row(rows, row_number, flagger)
+        flag_batch_row(rows, row_number, flagger, "ResNet18")
     flagger.flag.assert_not_called()
 
 def test_flag_single_prediction():
@@ -759,7 +763,7 @@ def test_single_prediction_returns_readable_feedback():
 
     _, _, prediction_text = demo.fn(image)
 
-    expected = "; ".join(
+    expected = "Model: Single model | " + "; ".join(
         f"{display_name(name)}: {probability * 100:.1f}%"
         for name, probability in PREDICTIONS[:5])
 
@@ -820,3 +824,51 @@ def test_flag_uses_browser_prediction_output():
     )
 
     assert flag_event["inputs"] == [prediction_output._id]
+
+
+def test_batch_flag_requires_model():
+    from app.app import flag_batch_row
+    from unittest.mock import Mock
+
+    flagger = Mock()
+    rows = [["leaf.jpg", "Tomato - healthy", "95%"]]
+
+    with pytest.raises(gr.Error, match="Make a prediction"):
+        flag_batch_row(rows, 1, flagger, None)
+
+    flagger.flag.assert_not_called()
+
+
+def test_batch_flag_uses_prediction_model():
+    """Flagging reads the model returned with the batch results."""
+    demo = build_batch_ui(FakeClassifier(PREDICTIONS))
+    model_output = demo.output_components[1]
+
+    assert isinstance(model_output, gr.Textbox)
+    assert model_output.visible is False
+
+    flag_button = next(
+        block for block in demo.blocks.values()
+        if isinstance(block, gr.Button)
+        and block.value == "Flag incorrect prediction"
+    )
+
+    row_number = next(
+        block for block in demo.blocks.values()
+        if isinstance(block, gr.Number)
+        and block.label == "Row to flag"
+    )
+
+    event = next(
+        dependency for dependency in demo.config["dependencies"]
+        if any(
+            target[0] == flag_button._id and target[1] == "click"
+            for target in dependency["targets"]
+        )
+    )
+
+    assert event["inputs"] == [
+        demo.output_components[0]._id,
+        row_number._id,
+        model_output._id,
+    ]

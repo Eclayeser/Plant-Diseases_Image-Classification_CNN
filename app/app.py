@@ -26,7 +26,7 @@ MAX_BATCH_FILES = 20  # keeps memory and request time low on Render's free tier
 APP_TITLE = "Plant Disease Classification"
 DISCLAIMER = "It gives a first opinion for the crops and diseases the model was trained on and is not a diagnosis."
 FLAGGING_NOTICE = (
-    "Flagging saves prediction labels, confidence scores and a timestamp. "
+    "Flagging saves the model name, prediction labels, confidence scores and a timestamp. "
     "Uploaded images and filenames are not saved in flag reports."
 )
 UPLOAD_CLEANUP = (600, 600)  # every 10 minutes, delete uploads older than 10 minutes
@@ -148,12 +148,12 @@ def reset_single_flagging():
     return gr.update(samples=[], visible=False), None, gr.update(visible=False)
 
 
-def format_predictions(predictions):
+def format_predictions(predictions, model_name):
     """Render predictions and example images of the top class."""
     names = [display_name(name) for name, _ in predictions]
     percents = [round(probability * 100, 1) for _, probability in predictions]
     chart = prediction_chart_html(names, percents)
-    prediction_text = "; ".join(
+    prediction_text = f"Model: {model_name} | " + "; ".join(
         f"{name}: {percent:.1f}%"
         for name, percent in zip(names, percents)
     )
@@ -179,12 +179,12 @@ def build_ui(classifier, model_names=None, default_model=None):
     def predict_single(image):
         if image is None:
             return None, gr.update(samples=[], visible=False), None
-        return format_predictions(classifier.top_k(image, k=5))
+        return format_predictions(classifier.top_k(image, k=5), default_model or "Single model")
 
     def predict_selected(image, model_name):
         if image is None:
             return None, gr.update(samples=[], visible=False), None
-        return format_predictions(classifier.top_k(model_name, image, k=5))
+        return format_predictions(classifier.top_k(model_name, image, k=5), model_name)
 
     image_input = LeafImage(type="pil", label="Upload a leaf image")
     gallery = sorted(GALLERY_DIR.glob("*.jpg"))
@@ -261,7 +261,7 @@ def batch_flag_visibility(rows):
     has_prediction = any(confidence for _, _, confidence in (rows or []))
     return gr.update(visible=has_prediction)
 
-def flag_batch_row(rows, row_number, flagger):
+def flag_batch_row(rows, row_number, flagger, model_name):
     """Report an individual prediction from the batch table."""
 
     if not rows or row_number is None or not 1 <= row_number <= len(rows):
@@ -272,16 +272,24 @@ def flag_batch_row(rows, row_number, flagger):
     if not confidence:
         raise gr.Error("This row does not contain a valid prediction.")
 
-    flagger.flag([f"{prediction}: {confidence}"], flag_option="Incorrect prediction")
+    if not model_name:
+        raise gr.Error("Make a prediction before flagging it.")
+
+    flagger.flag(
+        [f"Model: {model_name} | {prediction}: {confidence}"],
+        flag_option="Incorrect prediction",
+    )
 
 
 def build_batch_ui(classifier, model_names=None, default_model=None):
     """Build the batch tab, optionally with model selection."""
     def predict(files):
-        return predict_batch(classifier, files)
+        rows = predict_batch(classifier, files)
+        return rows, (default_model or "Single model") if rows else None
 
     def predict_selected(files, model_name):
-        return predict_batch(classifier, files, model_name=model_name)
+        rows = predict_batch(classifier, files, model_name=model_name)
+        return rows, model_name if rows else None
 
     file_input = gr.File(file_count="multiple", file_types=["image"],
                          type="filepath", label="Upload leaf images")
@@ -292,17 +300,23 @@ def build_batch_ui(classifier, model_names=None, default_model=None):
         inputs = [file_input, build_model_selector(model_names, default_model)]
         predict_fn = predict_selected
 
+    model_output = gr.Textbox(
+        label="Prediction model",
+        visible=False,
+        interactive=False,
+    )
+
     demo = gr.Interface(
         fn=predict_fn,
         inputs=inputs,
-        outputs=gr.Dataframe(
+        outputs=[gr.Dataframe(
             headers=["File", "Prediction", "Confidence"],
             type="array",
             show_row_numbers=True,
             label="Predictions",
             column_widths=["30%", "38%", "32%"],
             wrap=True,
-        ),
+        ), model_output],
         description=f"Upload up to {MAX_BATCH_FILES} leaf photos at once to get the top prediction for each one. {DISCLAIMER}",
         api_name="predict_batch",
         **SHARED_SETTINGS,
@@ -326,8 +340,8 @@ def build_batch_ui(classifier, model_names=None, default_model=None):
         )
 
         flag_button.click(
-            fn=lambda rows, row: flag_batch_row(rows, row, flagger),
-            inputs=[demo.output_components[0], row_number],
+            fn=lambda rows, row, model: flag_batch_row(rows, row, flagger, model),
+            inputs=[demo.output_components[0], row_number, model_output],
             outputs=None,
             api_visibility="private",
         )
@@ -339,12 +353,20 @@ def build_deployed_interfaces(model_dir=None):
     """Construct both tabs using the same classifier or model manager."""
     if model_dir is not None:
         classifier = LeafClassifier.from_dir(model_dir)
-        return build_ui(classifier), build_batch_ui(classifier)
+        name = f"Local preview ({Path(model_dir).name})"
+        return (
+            build_ui(classifier, default_model=name),
+            build_batch_ui(classifier, default_model=name),
+        )
     registry = load_model_registry()
     models = registry["models"]
     if len(models) == 1:
         classifier = LeafClassifier.from_dir(MODEL_DIR)
-        return build_ui(classifier), build_batch_ui(classifier)
+        name = models[0]["name"]
+        return (
+            build_ui(classifier, default_model=name),
+            build_batch_ui(classifier, default_model=name),
+        )
 
     model_dirs = {
         model["name"]: MODEL_DIR / model["model_id"]

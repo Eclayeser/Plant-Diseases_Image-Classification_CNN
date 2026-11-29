@@ -56,12 +56,13 @@ jobs:
                   name = model["name"]
                   if len(models) == 1:
                       result, _, prediction_text = single.fn(image)
-                      rows = batch.fn([str(path)])
+                      rows, reported_model = batch.fn([str(path)])
                   else:
                       result, _, prediction_text = single.fn(image, name)
-                      rows = batch.fn([str(path)], name)
+                      rows, reported_model = batch.fn([str(path)], name)
                   assert result and "Top 5 Predictions" in result
-                  assert prediction_text
+                  assert prediction_text.startswith(f"Model: {name} | ")
+                  assert reported_model == name
                   assert len(rows) == 1 and rows[0][0] == "leaf.png"
                   assert rows[0][1] and rows[0][2].endswith("%")
                   print(f"PASS: {name} (single and batch)")
