@@ -210,8 +210,7 @@ Live at: *(URL added once the Render service is created)*
 
 ### Changing the deployed model
 
-1. Export a training task's `best_checkpoint` into a separate
-   local preview directory:
+1. Export a training task's `best_checkpoint` into a separate local preview directory:
 
    ```bash
    python -m scripts.export_onnx --task-id <training task ID> --out deployment/model/local-preview
@@ -229,9 +228,7 @@ Live at: *(URL added once the Render service is created)*
    python -m scripts.export_onnx --task-id <training task ID> --upload --responsible "<your name>" --out deployment/model/local-preview
    ```
 
-4. Update the corresponding model entry in
-   `deployment/model.lock.json` with the published model ID.
-   The top-level `model_id` identifies the default model.
+4. Update the corresponding model entry in `deployment/model.lock.json` with the published model ID. The top-level `model_id` identifies the default model.
 
 5. Download and test the registered models:
 
