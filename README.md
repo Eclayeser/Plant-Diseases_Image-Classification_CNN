@@ -204,6 +204,9 @@ Live at: *(URL added once the Render service is created)*
 - If a build fails, the previous version stays live.
 - On the free tier, the app sleeps after 15 minutes without visitors, and the
   first visit after that takes about a minute.
+- Wider+Deeper is the default model. Wider and ResNet18 are available for comparison.
+- Only the active model is retained in memory to accommodate Render's free-tier memory limits.
+- Concurrent requests using different models may trigger repeated model loading and increase prediction latency. Requests are synchronised to ensure predictions use the correct selected model.
 
 ### Changing the deployed model
 
