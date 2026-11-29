@@ -30,7 +30,7 @@ The full list of project links is in [`ProjectLinks.md`](ProjectLinks.md).
 | Wider CNN (seed 44) | [`3fd958c7abcf45af8a420609d8862d94`](https://app.clear.ml/projects/93fd565121f041b38b7914098b4df984/models/3fd958c7abcf45af8a420609d8862d94/general) | [`6c0a69e2d95f4a839db41b10a401ac7b`](https://app.clear.ml/projects/93fd565121f041b38b7914098b4df984/tasks/6c0a69e2d95f4a839db41b10a401ac7b/output/log) | [Report](documents/experiments/SGP-81/sgp81_final_production_runs.md) |
 | ResNet18, transfer learning (seed 44) | [`b42092f277924c0a83afebe689dfdb5f`](https://app.clear.ml/projects/93fd565121f041b38b7914098b4df984/models/b42092f277924c0a83afebe689dfdb5f/general) | [`23edd3eb3f8e436aacbeeef0bbc1775c`](https://app.clear.ml/projects/93fd565121f041b38b7914098b4df984/tasks/23edd3eb3f8e436aacbeeef0bbc1775c/output/log) | [Report](documents/experiments/SGP-69/sgp69_resnet18_full_data.md) |
 
-The ClearML links need access to Pumpkin Jr's workspace. The live app runs the model pinned in [`deployment/model.lock.json`](deployment/model.lock.json).
+The ClearML links need access to Pumpkin Jr's workspace. The live app runs the models pinned in [`deployment/model.lock.json`](deployment/model.lock.json).
 
 ## Documentation
 
@@ -233,23 +233,30 @@ Live at: https://plant-disease-classifier-4r08.onrender.com
 - If a build fails, the previous version stays live.
 - On the free tier, the app sleeps after 15 minutes without visitors, and the
   first visit after that takes about a minute.
+- Only the selected model is kept in memory, because of the free tier's memory limit. Switching models reloads it, so the first prediction after a switch is slower.
 
 ### Changing the deployed model
 
-1. Export a training task's `best_checkpoint` and try it locally:
+1. Export a training task's `best_checkpoint` to a preview folder and try it locally:
    ```bash
-   python -m scripts.export_onnx --task-id <training task ID>
+   python -m scripts.export_onnx --task-id <training task ID> --out deployment/model/local-preview
+   python -m app.app --model-dir deployment/model/local-preview
+   ```
+2. Upload it to the ClearML Models tab:
+   ```bash
+   python -m scripts.export_onnx --task-id <training task ID> --out deployment/model/local-preview --upload --responsible "<your name>"
+   ```
+3. Put the printed model ID in the matching entry of `deployment/model.lock.json`. The first entry in the list is the default model.
+4. Download all pinned models and check the app:
+   ```bash
+   python -m scripts.fetch_models_from_clearml
    python -m app.app
    ```
-2. Upload it to the ClearML Models tab.
-   ```bash
-   python -m scripts.export_onnx --task-id <training task ID> --upload --responsible "<your name>"
-   ```
-3. Put the printed model ID in `deployment/model.lock.json`, then open a PR and
-   merge it to `main`.
+5. Open a PR and merge it to `main`.
 
-To roll back, set the previous model ID (from the git history of
-`model.lock.json`) and merge to `main`.
+Each model is downloaded to `deployment/model/<model_id>/`, so changing the order in the lock file only changes the default, not which files are loaded.
+
+To roll back, restore the previous `model.lock.json` from the git history and merge it to `main`.
 
 ### Deployed models
 

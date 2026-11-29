@@ -12,7 +12,7 @@ if (-not (Test-Path $python)) {
 }
 
 # Download the model pinned in deployment/model.lock.json (quick when cached).
-& $python -m scripts.fetch_model_from_clearml
+& $python -m scripts.fetch_models_from_clearml
 
 if ($LASTEXITCODE -ne 0) {
     Write-Error "Model download failed. Check your ClearML credentials (clearml.conf)."
