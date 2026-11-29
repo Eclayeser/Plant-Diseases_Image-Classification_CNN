@@ -592,3 +592,8 @@ Approximate share of AI-generated code: 60%.
 ## leafapp/tracking.py, train.py, evaluate.py, scripts/export_onnx.py, scripts/evaluate_robustness.py, tests (SGP-96, Mario Cavicchioli)
 - I noticed `--responsible`, `--run-type` and `--issue-id` were repeated across the entry points and suggested a shared helper. Claude helped me understand how the helper function should work and gave a snapshot of how it should look like, so I wrote it and updated all other relevant files.
 - Approximate share of AI-generated code: 30%.
+
+## evaluate.py, train.py (SGP-97, Mario Cavicchioli)
+- Claude suggested how to split both `main` functions and helped me write the helper functions and the `TrainingRun` state object by providing skeletons for me to fill in the gaps.
+- No tests were changed; the existing tests pass unchanged.
+- Approximate share of AI-generated code: 65%.
