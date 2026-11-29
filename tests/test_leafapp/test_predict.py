@@ -152,7 +152,7 @@ def test_from_dir_loads_export_files(tmp_path):
 
 def test_from_dir_without_model(tmp_path):
     """A missing model.onnx raises an error that says how to fetch it."""
-    with pytest.raises(FileNotFoundError, match="fetch_model_from_clearml"):
+    with pytest.raises(FileNotFoundError, match="fetch_models_from_clearml"):
         LeafClassifier.from_dir(tmp_path)
 
 def test_model_loading_and_switching(tmp_path):

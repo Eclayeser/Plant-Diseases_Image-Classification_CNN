@@ -7,13 +7,9 @@ from leafapp.config import (
     MODEL_CONFIG_FILE,
     MODEL_DIR,
     MODEL_FILE,
-    ROOT,
 )
 from leafapp.config import load_model_registry
 from leafapp.tracking import download_onnx_model_from_clearml
-
-LOCK_FILE = ROOT / "deployment" / "model.lock.json"
-
 
 def download_model(model_id, destination):
     package_dir = download_onnx_model_from_clearml(model_id)
@@ -31,7 +27,7 @@ def download_model(model_id, destination):
 def main():
     """Download the ClearML models registered in model.lock.json."""
 
-    registry = load_model_registry(LOCK_FILE)
+    registry = load_model_registry()
     models = registry["models"]
 
     if len(models) == 1:

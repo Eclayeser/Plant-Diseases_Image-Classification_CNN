@@ -134,7 +134,7 @@ def test_main_fails_without_model(tmp_path, monkeypatch):
     """Without a fetched model, the app stops at startup instead of serving errors."""
     setup_single_model_deployment(tmp_path, monkeypatch)
 
-    with pytest.raises(FileNotFoundError, match="fetch_model_from_clearml"):
+    with pytest.raises(FileNotFoundError, match="fetch_models_from_clearml"):
         run_app_main(monkeypatch)
 
 
@@ -242,7 +242,7 @@ def test_missing_registered_model(tmp_path, monkeypatch):
     model_root = setup_multi_model_deployment(tmp_path, monkeypatch)
     (model_root / "model-2" / "model.onnx").unlink()
 
-    with pytest.raises(FileNotFoundError, match="fetch_model_from_clearml"):
+    with pytest.raises(FileNotFoundError, match="fetch_models_from_clearml"):
         build_deployed_interfaces()
 
 def test_example_images_can_be_opened():

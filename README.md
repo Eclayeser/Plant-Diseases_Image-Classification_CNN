@@ -235,7 +235,7 @@ Live at: *(URL added once the Render service is created)*
 5. Download and test the registered models:
 
    ```bash
-   python -m scripts.fetch_model_from_clearml
+   python -m scripts.fetch_models_from_clearml
    python -m app.app
    ```
 

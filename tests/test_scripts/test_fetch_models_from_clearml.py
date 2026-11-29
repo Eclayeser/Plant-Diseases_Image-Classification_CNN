@@ -1,8 +1,9 @@
 import json
 import pytest
 
+import leafapp.config as config
 from leafapp.config import MODEL_FILE, LABELS_FILE, MODEL_CONFIG_FILE
-from scripts import fetch_model_from_clearml as fetch
+from scripts import fetch_models_from_clearml as fetch
 
 @pytest.mark.parametrize("count", [1, 3])
 def test_download_configured_models(tmp_path, monkeypatch, count):
@@ -14,10 +15,11 @@ def test_download_configured_models(tmp_path, monkeypatch, count):
         ]
     }
 
-    lock_file = tmp_path / "model.lock.json"
-    lock_file.write_text(json.dumps(registry))
     destination = tmp_path / "deployment" / "model"
-    monkeypatch.setattr(fetch, "LOCK_FILE", lock_file)
+    destination.parent.mkdir(parents=True)
+    lock_file = destination.parent / "model.lock.json"
+    lock_file.write_text(json.dumps(registry))
+    monkeypatch.setattr(config, "MODEL_DIR", destination)
     monkeypatch.setattr(fetch, "MODEL_DIR", destination)
 
     downloaded = []

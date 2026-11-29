@@ -376,7 +376,7 @@ Approximate share of AI-generated code: 60%.
 
 - Tool: Claude Code (Anthropic), used as a tutor and reviewer. I decided the design (ONNX instead of torch on the server, ClearML Models instead of Hugging Face, a pinned model ID, two workflows), and worked step by step: Claude explained each step and sketched the code, I implemented it, and Claude reviewed it before I ran it.
 
-### scripts/export_onnx.py, scripts/fetch_model_from_clearml.py, leafapp/tracking.py
+### scripts/export_onnx.py, scripts/fetch_models_from_clearml.py, leafapp/tracking.py
 
 - Exporting `best_checkpoint` to ONNX with normalisation in the graph and a parity check against PyTorch, `--upload` to the ClearML Models tab, and fetching the pinned model: Claude explained the ONNX export and the ClearML `OutputModel`/`Model` API and sketched the functions; I implemented them and fixed the bugs Claude found (missing `output_uri`, local paths leaking into the model description).
 - `build_tags()` and `PROJECT_NAME`: refactored by me.

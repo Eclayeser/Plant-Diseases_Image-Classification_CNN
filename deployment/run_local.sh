@@ -15,7 +15,7 @@ if [[ ! -x "$PYTHON" ]]; then
 fi
 
 # Download the model pinned in deployment/model.lock.json (quick when cached).
-if ! "$PYTHON" -m scripts.fetch_model_from_clearml; then
+if ! "$PYTHON" -m scripts.fetch_models_from_clearml; then
     echo "Error: model download failed. Check your ClearML credentials (clearml.conf)."
     exit 1
 fi

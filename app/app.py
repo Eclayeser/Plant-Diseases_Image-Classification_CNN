@@ -245,7 +245,7 @@ def build_deployed_interfaces(model_dir=None):
             if not file_path.is_file():
                 raise FileNotFoundError(
                     f"Missing model file: {file_path}. "
-                    "Run: python -m scripts.fetch_model_from_clearml"
+                    "Run: python -m scripts.fetch_models_from_clearml"
                 )
 
     manager = ModelManager(model_dirs=model_dirs)
