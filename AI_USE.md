@@ -546,14 +546,19 @@ Approximate share of AI-generated code: 60%.
 - I ran the experiments; Claude read the results from the checkpoints and drafted the write-up and PR description, which I reviewed and edited.
 - Approximate share of AI-generated code: 0% (configs); approximate share of AI-generated text: 60% (write-up).
 
-## scripts/save_example_images.py, app/class_examples/ (SGP-72, Mark Tarnavskyi)
-- Claude suggested the approach and sketched `save_class_examples()`; I implemented it, generated the images and checked them.
+## scripts/save_example_images.py, scripts/upload_class_examples.py, scripts/fetch_class_examples_from_clearml.py (SGP-72, Mark Tarnavskyi)
+- Claude suggested the approach and sketched functions; I implemented them and run all checks.
 - Approximate share of AI-generated code: 30%
 
 ## tests/test_app.py (SGP-72, Mark Tarnavskyi)
 - I identified which tests were needed and wrote the test code with Claude's help using a fill-in-the-blank approach.
 - I ran all the tests locally and checked that they pass.
 - Approximate share of AI-generated code: 40%
+
+## tests/test_scripts/test_fetch_class_examples_from_clearml.py  (SGP-72, Mark Tarnavskyi)
+- Tool: Claude Code (Anthropic).
+- Claude helped me with this unit tests. I run the checks and confirmed not broken.
+- Approximate share of AI-generated code: 100%
 
 ## tests/\*, leafapp/eval_plots.py, pyproject.toml (SGP-94, Mark Tarnavskyi)
 

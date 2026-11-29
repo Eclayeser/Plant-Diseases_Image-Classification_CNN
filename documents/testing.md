@@ -28,7 +28,7 @@ Integration tests check how different parts of the project work together.
 | Saving and loading checkpoints | To make sure trained models can be restored correctly. |
 | Image preprocessing and prediction | To check that images are processed correctly before prediction. |
 | Gradio interface and example gallery | To make sure images can be passed to the prediction function and results are displayed. |
-| Examples of the top prediction | To make sure the app shows 3 images of the top class, or none when no leaf is found. |
+| Examples of the top prediction | To make sure the app shows images of the top class (none when no leaf is found), and that fetching them keeps the old images if ClearML fails. |
 | ClearML tracking | To check metric logging, checkpoint handling and task management. |
 | ONNX export preparation | To make sure the model uses the correct normalisation when exported to ONNX. |
 | App warnings and errors | To make sure users see a clear message when no leaf is found or a file cannot be read. |
@@ -49,7 +49,7 @@ Two GitHub Actions workflows run on every push:
 | Workflow | What it does | Why |
 |---|---|---|
 | `tests.yml` | Runs all pytest tests with coverage on Python 3.12 (CPU only). | To catch broken code before it is merged. |
-| `deploy-check.yml` | Installs only the deployment requirements, checks that torch is not installed, downloads the real model from ClearML and makes one prediction with the app. | To check that the app works with the real model and deployment dependencies. |
+| `deploy-check.yml` | Installs only the deployment requirements, checks that torch is not installed, downloads the real model and example images from ClearML, makes one prediction with the app and checks that every leaf class has 3 readable example images. | To check that the app works with the real model, images and deployment dependencies. |
 
 ## System Testing
 
