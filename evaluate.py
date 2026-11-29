@@ -94,6 +94,50 @@ def format_evaluation_report(
     )
 
 
+def resolve_checkpoint(checkpoint_path, task_id, artifact):
+    """Return the local checkpoint path and a readable name, downloading from ClearML when a task ID is given."""
+    if task_id is None:
+        return checkpoint_path, Path(checkpoint_path).stem
+
+    training_task = get_task(task_id)
+    local_path = download_checkpoint(training_task, artifact)
+    checkpoint_name = f"{sanitise_name(training_task.name)}_{task_id[:6]}_{artifact}"
+    return local_path, checkpoint_name
+
+
+def build_run_config(config, requested_checkpoint, task_id, artifact, data_type):
+    """Return the configuration recorded on the ClearML evaluation task."""
+    return {
+        "evaluation": {
+            "checkpoint": str(requested_checkpoint) if requested_checkpoint is not None else None,
+            "task_id": task_id,
+            "artifact": artifact,
+            "split": data_type,
+        },
+        "training": config,
+    }
+
+
+def start_task(run_config, checkpoint_name, data_type, responsible, run_type, issue_id):
+    """Create the ClearML evaluation task with its tags and return it."""
+    model_type = run_config["training"]["model"]["type"]
+    tags = build_tags(
+        run_type=run_type,
+        model_type=model_type,
+        responsible=responsible,
+        task_type="evaluate.py",
+        issue_id=issue_id,
+        extra=[f"@split:{data_type}"],
+    )
+    task, _ = initialise_task(
+        config=run_config,
+        project_name=PROJECT_NAME,
+        task_name=f"{model_type} - {checkpoint_name} - {data_type}",
+        tags=tags,
+    )
+    return task
+
+
 def main(checkpoint_path: str | Path | None, data_type: str, responsible, run_type, issue_id, task_id, artifact):
     """
     Evaluate a saved checkpoint on the validation or test set.
@@ -107,12 +151,7 @@ def main(checkpoint_path: str | Path | None, data_type: str, responsible, run_ty
 
     requested_checkpoint = checkpoint_path
 
-    if task_id is not None:
-        training_task = get_task(task_id)
-        checkpoint_path = download_checkpoint(training_task, artifact)
-        checkpoint_name = f"{sanitise_name(training_task.name)}_{task_id[:6]}_{artifact}"
-    else:
-        checkpoint_name = Path(checkpoint_path).stem
+    checkpoint_path, checkpoint_name = resolve_checkpoint(checkpoint_path, task_id, artifact)
 
     # load checkpoint info
     model, _, history_metrics, config = load_checkpoint(checkpoint_path)
@@ -120,15 +159,8 @@ def main(checkpoint_path: str | Path | None, data_type: str, responsible, run_ty
     # Set default value for num_workers to 0 if not present in config
     config["data"].setdefault("num_workers", 0)
 
-    run_config = {
-        "evaluation": {
-            "checkpoint": str(requested_checkpoint) if requested_checkpoint is not None else None,
-            "task_id": task_id,
-            "artifact": artifact,
-            "split": data_type
-        },
-        "training": config,
-    }
+    run_config = build_run_config(config, requested_checkpoint, task_id, artifact, data_type)
+    task = start_task(run_config, checkpoint_name, data_type, responsible, run_type, issue_id)
 
     tags = build_tags(
         run_type=run_type,
@@ -137,13 +169,6 @@ def main(checkpoint_path: str | Path | None, data_type: str, responsible, run_ty
         task_type="evaluate.py",
         issue_id=issue_id,
         extra=[f"@split:{data_type}"]
-    )
-
-    task, _ = initialise_task(
-        config=run_config, 
-        project_name=PROJECT_NAME, 
-        task_name=f"{config['model']['type']} - {checkpoint_name} - {data_type}", 
-        tags=tags,
     )
     
     logger = task.get_logger()
