@@ -228,7 +228,7 @@ Live at: *(URL added once the Render service is created)*
    python -m scripts.export_onnx --task-id <training task ID> --upload --responsible "<your name>" --out deployment/model/local-preview
    ```
 
-4. Update the corresponding model entry in `deployment/model.lock.json` with the published model ID. The top-level `model_id` identifies the default model.
+4. Update the corresponding model entry in `deployment/model.lock.json` with the published model ID. If replacing the default model, also update the top-level `model_id` to the same published ID. For non-default models, only update the corresponding entry.
 
 5. Download and test the registered models:
 
