@@ -45,7 +45,7 @@ The app serves all three models. A selector on both tabs lets the user choose be
 
 ## Data
 
-The models were trained on PlantVillage, using the copy published on Hugging Face as `DScomp380/plant_village`: 55,447 lab photos, each of one leaf on a plain background. There are 39 classes (26 diseases, 12 types of healthy leaf and one class for photos without a leaf) across 14 crops, and class sizes range from 152 photos (Potato healthy) to about 5,500 (Orange Huanglongbing). For each seed the data is split 70/15/15 into 38,812 training, 8,317 validation and 8,318 test photos, stratified so that every split keeps the class proportions.
+The models were trained on PlantVillage, using the copy published on Hugging Face as `DScomp380/plant_village`: 55,447 lab photos, each of one leaf on a plain background. There are 39 classes (26 diseases, 12 types of healthy leaf and one class for photos without a leaf) across 14 crops, and class sizes range from 152 photos (Potato healthy) to about 5,500 (Orange Huanglongbing). For each seed the data is split 70/15/15 into 38,812 training, 8,317 validation and 8,318 test photos, stratified so that every split keeps the class proportions. The [data card](data_card.md) describes the dataset in more detail.
 
 Share of photos by crop, taken from the validation split:
 
@@ -159,7 +159,7 @@ Robustness concerns whether accuracy holds when the input differs from the train
 |---|---|
 | Domain shift: field photos in place of lab photos | Not measured, as we have no field photos. Published results suggest a large effect: Mohanty et al. (2016) report 99.35% accuracy on held-out PlantVillage photos and about 31% on photos from other sources, and Noyan (2022) reaches 49.0% from 8 background pixels alone, against 2.6% by chance |
 | Corrupted input | Measured in the test-set evaluation: darkening, rotation, blur, noise and JPEG compression, each at three levels of severity (table below). The mildest darkening and rotation are close to the training augmentation; blur, noise and JPEG compression were never seen in training |
-| Out-of-distribution input | Detected only by the "no leaf" class, with a recall of 94%, 97% and 99% on the test split. Any other unknown plant or disease receives one of the 39 labels, and the app gives no warning when the highest probability is low |
+| Out-of-distribution input | Detected only by the "no leaf" class, with a recall of 94%, 97% and 99% on the test split. Any other unknown plant or disease receives one of the 39 labels. The app warns when the highest probability is below 50%, which covers only the cases where the model itself is unsure |
 | Adversarial input | Not evaluated |
 
 Data augmentation of the training photos is the only robustness technique used.
@@ -185,12 +185,13 @@ The app is designed so that the user makes the decision:
 
 - It shows the five most likely classes with their probabilities, so the user can compare each with the leaf in front of them.
 - It reports "No leaf found" when the photo contains no leaf.
+- It warns that the model is not confident, and asks for a clearer photo, when the highest probability is below 50%.
 - Both tabs state that the result is not a diagnosis, and the "Read more" panel asks users to confirm it with an agronomist or plant-health expert before any treatment.
 - A file that cannot be read or is too large produces an error message in place of a prediction.
 - After a prediction it shows three training photos of the predicted class, so the user can compare them with their own leaf.
 - The three models the app serves are pinned in `deployment/model.lock.json`. Changing them requires a reviewed pull request to `main` and a passing `deploy-check` workflow.
 
-Two safeguards were not built: the app gives no warning when the highest probability is low, and it gives the user no way to report a wrong prediction.
+One safeguard was not built: the app gives the user no way to report a wrong prediction. The 50% threshold of the warning is a reasoned choice, because below it the model gives its own top answer less than an even chance, and it was not tuned on validation data.
 
 ## Security
 
@@ -246,10 +247,10 @@ The table lists the main risks to someone using the app and what is done about e
 | Risk | What we do about it | Detail |
 |---|---|---|
 | Photos unlike the training photos: outdoors, busy background, several leaves | The panel asks for one leaf on a plain surface and says outdoor photos are less reliable. Field use is out of scope | Robustness |
-| A plant or disease the models were not trained on | The panel lists the 14 crops and says an unknown plant or disease receives a wrong label | Robustness |
+| A plant or disease the models were not trained on | The panel lists the 14 crops and says an unknown plant or disease receives a wrong label. The app warns when the highest probability is below 50% | Robustness |
 | A diseased leaf labelled healthy, so the plant goes untreated | The panel asks users to confirm the result with an expert before any treatment | Safety and human oversight |
 | Crops with a single class | The panel asks users to cross-check results for these crops | Fairness |
-| Users trusting the result too much | "Can be wrong" note, "not a diagnosis" on both tabs, five options with probabilities, example photos of the predicted class | Transparency and explainability |
+| Users trusting the result too much | "Can be wrong" note, "not a diagnosis" on both tabs, five options with probabilities, example photos of the predicted class, a warning when the model is not confident | Transparency and explainability |
 | Someone overloading or abusing the public app | Limits on file size, image size and batch size | Security |
 
 The six gallery examples in the app come from an earlier test split, so the final models may have seen them during training. They show how the app works and should not be read as evidence of accuracy.
