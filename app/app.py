@@ -139,7 +139,7 @@ def single_flag_visibility(prediction):
 def flag_single_prediction(prediction, flagger):
     """Report the current single-image prediction."""
     flagger.flag(
-        [prediction],
+        prediction,
         flag_option="Incorrect prediction",
     )
 
@@ -181,8 +181,7 @@ def wire_single_flagging(demo, examples_dataset, prediction_output):
         if isinstance(b, gr.ClearButton)
     )
 
-    flagger = PredictionFlagger()
-    flagger.setup([gr.Textbox(label="Prediction", render=False)], ".gradio/flagged/single")
+    flagger = PredictionFlagger(".gradio/flagged/single")
 
     with demo:
         gr.Markdown(FLAGGING_NOTICE)
@@ -280,15 +279,14 @@ def flag_batch_row(rows, row_number, flagger, model_name):
         raise gr.Error("Make a prediction before flagging it.")
 
     flagger.flag(
-        [f"Model: {model_name} | {prediction}: {confidence}"],
+        f"Model: {model_name} | {prediction}: {confidence}",
         flag_option="Incorrect prediction",
     )
 
 
 def wire_batch_flagging(demo, model_output):
     """Configure batch prediction flagging callbacks."""
-    flagger = PredictionFlagger()
-    flagger.setup([gr.Textbox(label="Prediction", render=False)], ".gradio/flagged/batch")
+    flagger = PredictionFlagger(".gradio/flagged/batch")
     with demo:
         gr.Markdown(FLAGGING_NOTICE)
         with gr.Row(visible=False) as flag_controls:

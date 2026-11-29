@@ -661,21 +661,15 @@ def test_main_previews_local_model(tmp_path, monkeypatch):
     assert isinstance(launched["demo"], gr.TabbedInterface)
 
 def test_flag_prediction(tmp_path):
+    """A report contains only prediction text, flag and timestamp."""
     import csv
+    from datetime import datetime
     from app.components import PredictionFlagger
 
-    flagger = PredictionFlagger()
-    flagger.setup(
-        [gr.Image(), gr.HTML(label="Predictions")],
-        str(tmp_path),
-    )
+    flagger = PredictionFlagger(tmp_path)
+    prediction = "Model: ResNet18 | Tomato - healthy: 95%"
 
-    prediction = "<p>Tomato - healthy: 95%</p>"
-
-    flagger.flag(
-        ["uploaded_image.jpg", prediction],
-        flag_option="Incorrect prediction",
-    )
+    flagger.flag(prediction, flag_option="Incorrect prediction")
 
     files = list(tmp_path.glob("*.csv"))
     assert len(files) == 1
@@ -683,26 +677,38 @@ def test_flag_prediction(tmp_path):
     with files[0].open() as file:
         rows = list(csv.reader(file))
 
-    assert prediction in rows[1]
-    assert "uploaded_image.jpg" not in rows[1]
+    assert rows[0] == ["Prediction", "flag", "timestamp"]
+    assert len(rows) == 2
+    assert len(rows[1]) == 3
+    assert rows[1][0] == prediction
+    assert rows[1][1] == "Incorrect prediction"
+    assert datetime.fromisoformat(rows[1][2])
 
-def test_flag_without_prediction(tmp_path):
+
+@pytest.mark.parametrize("prediction", [
+    None,
+    "",
+    "   ",
+    ["not text"],
+    Image.new("RGB", (10, 10)),
+])
+def test_flag_without_prediction(tmp_path, prediction):
+    """Missing or non-text predictions cannot be saved."""
     from app.components import PredictionFlagger
 
-    flagger = PredictionFlagger()
-    flagger.setup([gr.Image(), gr.HTML()], str(tmp_path))
+    flagger = PredictionFlagger(tmp_path)
 
     with pytest.raises(gr.Error, match="Make a prediction"):
-        flagger.flag([None, None])
+        flagger.flag(prediction)
 
     assert not list(tmp_path.glob("*.csv"))
+
 
 def test_flag_batch_prediction(tmp_path):
     from app.app import flag_batch_row
     from app.components import PredictionFlagger
 
-    flagger = PredictionFlagger()
-    flagger.setup([gr.Textbox(label="Prediction")], str(tmp_path))
+    flagger = PredictionFlagger(tmp_path)
     rows = [
         ["leaf1.jpg", "Tomato - healthy", "95%"],
         ["leaf2.jpg", "Apple - Apple scab", "82%"],
@@ -738,7 +744,7 @@ def test_flag_single_prediction():
     flag_single_prediction(prediction, flagger)
 
     flagger.flag.assert_called_once_with(
-        [prediction],
+        prediction,
         flag_option="Incorrect prediction",
     )
 
@@ -788,8 +794,7 @@ def test_single_flag_records_readable_predictions(tmp_path):
     image = Image.new("RGB", (32, 32), "green")
     html, _, prediction_text = demo.fn(image)
 
-    flagger = PredictionFlagger()
-    flagger.setup([gr.Textbox(label="Prediction")], str(tmp_path))
+    flagger = PredictionFlagger(tmp_path)
     flag_single_prediction(prediction_text, flagger)
 
     with next(tmp_path.glob("*.csv")).open() as file:
