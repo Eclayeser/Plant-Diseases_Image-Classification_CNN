@@ -630,7 +630,6 @@ Approximate share of AI-generated code: 60%.
 - Approximate share of AI-generated code: 40%.
 
 ## SGP-87: Flag Wrong Predictions (Pranay Singh)
-- AI assisted with regression tests and debugging.
+- AI assisted with regression tests, refactoring flagging callbacks, and debugging.
 - I manually verified single-image flagging and ran the automated tests.
-- Approximate share of AI-generated code: 30%
-- AI also assisted with integrating flagging into the multi-model interface and adapting the deployment smoke test.
+- Approximate share of AI-generated code: 40%
