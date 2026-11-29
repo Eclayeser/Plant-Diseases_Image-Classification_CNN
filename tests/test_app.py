@@ -550,3 +550,20 @@ def test_model_registry_reordering_preserves_model_identity(tmp_path, monkeypatc
     single.fn(image, "Model 3")
 
     assert loaded == [model_root / "model-0", model_root / "model-2"]
+
+def test_model_selector_uses_first_model_by_default():
+    from app.app import build_model_selector
+
+    selector = build_model_selector(["Wider+Deeper", "ResNet18"])
+    assert selector.value == "Wider+Deeper"
+    assert selector.postprocess(None) == "Wider+Deeper"
+
+@pytest.mark.parametrize("models, default, error", [
+    ([], None, "At least one model"),
+    (["ResNet18"], "Unknown", "Default model must be selectable")
+    ])
+
+def test_model_selector_rejects_invalid_configuration(models, default, error):
+    from app.app import build_model_selector
+    with pytest.raises(ValueError, match=error):
+        build_model_selector(models, default)
