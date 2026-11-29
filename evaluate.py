@@ -39,6 +39,16 @@ from leafapp.tracking import (
 REPORTS_DIR = ROOT / "outputs" / "eval_reports"
 DIAGRAMS_DIR = ROOT / "outputs" / "diagrams"
 ACCEPTED_DATA_TYPES = ("validation", "test")
+METRICS_LIST = [
+    "accuracy",
+    "top-3-accuracy",
+    "top-5-accuracy",
+    "precision",
+    "f1",
+    "recall",
+    "confusion-matrix",
+    "per-class-metrics",
+]
 
 
 def parse_args(argv=None):
@@ -138,6 +148,46 @@ def start_task(run_config, checkpoint_name, data_type, responsible, run_type, is
     return task
 
 
+def load_split(config, data_type):
+    """Return the loader for the chosen split and the class names."""
+    _, val_loader, test_loader, class_names = get_loaders(
+        fraction=config["data"]["fraction"],
+        image_size=config["data"]["image_size"],
+        batch_size=config["data"]["batch_size"],
+        seed=config["seed"],
+        normalize=config["data"].get("normalize", False),
+        num_workers=config["data"].get("num_workers", 0),
+    )
+    loaders = {"validation": val_loader, "test": test_loader}
+    return loaders[data_type], class_names
+
+
+def compute_metrics(model, loader, device, class_names):
+    """Return every metric in METRICS_LIST for the model on the loader."""
+    return calculate_metrics_per_loader(
+        model=model,
+        loader=loader,
+        device=device,
+        class_names=class_names,
+        criterion=nn.CrossEntropyLoss(),
+        metrics_list=METRICS_LIST,
+    )
+
+
+def find_misclassified_examples(model, loader, device, confused_pairs, class_names):
+    """Return misclassified images for the most confused (true, predicted) class pairs."""
+    wanted_pairs = {
+        (class_names.index(true_name), class_names.index(predicted_name))
+        for _, true_name, predicted_name in confused_pairs
+    }
+    return collect_misclassified_images(
+        model=model,
+        loader=loader,
+        device=device,
+        wanted_pairs=wanted_pairs,
+    )
+
+
 def main(checkpoint_path: str | Path | None, data_type: str, responsible, run_type, issue_id, task_id, artifact):
     """
     Evaluate a saved checkpoint on the validation or test set.
@@ -161,15 +211,6 @@ def main(checkpoint_path: str | Path | None, data_type: str, responsible, run_ty
 
     run_config = build_run_config(config, requested_checkpoint, task_id, artifact, data_type)
     task = start_task(run_config, checkpoint_name, data_type, responsible, run_type, issue_id)
-
-    tags = build_tags(
-        run_type=run_type,
-        model_type=config["model"]["type"],
-        responsible=responsible,
-        task_type="evaluate.py",
-        issue_id=issue_id,
-        extra=[f"@split:{data_type}"]
-    )
     
     logger = task.get_logger()
 
@@ -182,50 +223,18 @@ def main(checkpoint_path: str | Path | None, data_type: str, responsible, run_ty
             normalize=config["data"].get("normalize", False),
             num_workers=config["data"].get("num_workers", 0)
         )
-    loaders = {"validation": val_loader, "test": test_loader}
-    target_data = loaders[data_type]
 
-    # run model and calculate metrics
+    target_data, class_names = load_split(config, data_type)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model.to(device)
-    
-    overall_metrics = calculate_metrics_per_loader(
-            model=model,
-            loader=target_data,
-            device=device,
-            class_names=class_names,
-            criterion=nn.CrossEntropyLoss(),
-            metrics_list=[
-                "accuracy",
-                "top-3-accuracy",
-                "top-5-accuracy",
-                "precision",
-                "f1",
-                "recall",
-                "confusion-matrix",
-                "per-class-metrics"
-            ]
-        )
 
+    overall_metrics = compute_metrics(model, target_data, device, class_names)
     log_final_metrics(logger, overall_metrics)
-    
     confused_pairs = calculate_most_confused_pairs(
         cm=overall_metrics["confusion-matrix"],
         class_names=class_names,
     )
-    
-    wanted_pairs = set()
-    for _, true_name, predicted_name in confused_pairs:
-        true_class = class_names.index(true_name)
-        guessed_class = class_names.index(predicted_name)
-        wanted_pairs.add((true_class, guessed_class))
-    
-    misclassified = collect_misclassified_images(
-        model=model,
-        loader=target_data,
-        device=device,
-        wanted_pairs=wanted_pairs,
-    )
+    misclassified = find_misclassified_examples(model, target_data, device, confused_pairs, class_names)
 
     stats = get_normalization_stats(config["data"].get("normalize", False))
     mean, std = stats if stats is not None else (None, None)
