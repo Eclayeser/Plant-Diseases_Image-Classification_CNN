@@ -1,4 +1,5 @@
-# Helpers shared by several test files.
+"""Shared training fixtures with matching class names, image sizes and model outputs."""
+
 from unittest.mock import MagicMock
 
 import torch
@@ -8,7 +9,6 @@ from leafapp.models.cnn import BasicCNN
 
 VALID_NAME = "Mark Tarnavskyi"
 
-# The fake loaders, the tiny model and the class names have to agree with each other.
 FAKE_CLASS_NAMES = ["a", "b", "c", "d", "e"]
 FAKE_IMAGE_SIZE = 32
 

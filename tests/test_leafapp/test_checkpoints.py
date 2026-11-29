@@ -1,4 +1,5 @@
-# Checks that checkpoints save and load a model without losing anything.
+"""Check that checkpoint round trips preserve the model and its training metadata."""
+
 import torch
 from leafapp.checkpoints import save_checkpoint, load_checkpoint
 from leafapp.models.resnet import build_resnet18

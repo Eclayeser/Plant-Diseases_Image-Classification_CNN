@@ -1,3 +1,5 @@
+"""Test ONNX model loading, image preprocessing and ranked predictions."""
+
 import json
 
 import numpy as np

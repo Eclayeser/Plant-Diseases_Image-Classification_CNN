@@ -1,3 +1,5 @@
+"""Check evaluation arguments, generated reports and ClearML logging."""
+
 from pathlib import Path
 
 import pytest

@@ -1,3 +1,5 @@
+"""Check ClearML metrics, plots, artifacts and task management."""
+
 import argparse
 from unittest.mock import MagicMock
 
@@ -21,6 +23,11 @@ from leafapp.tracking import (
     upload_file,
     upload_onnx_model_to_clearml,
     validate_issue_id,
+    download_dataset_from_clearml,
+    upload_dataset_to_clearml, 
+    add_tracking_args,
+    PROJECT_NAME, 
+    NAMES,
 )
 from clearml.utilities.proxy_object import ProxyDictPostWrite
 from leafapp.checkpoints import save_checkpoint, load_checkpoint
@@ -36,7 +43,7 @@ def make_connected_config(values):
 def fake_clearml(monkeypatch):
     """Replace the ClearML classes tracking imports, so nothing talks to a server."""
     fakes = MagicMock()
-    for name in ("Task", "OutputModel", "Model"):
+    for name in ("Task", "OutputModel", "Model", "Dataset"):
         monkeypatch.setattr(clearml, name, getattr(fakes, name))
     return fakes
 
@@ -572,3 +579,55 @@ def test_close_task_logs_add_tags_error_and_still_fails_and_closes(caplog):
     assert "Could not add the @status:failed tag" in caplog.text
     assert task.failed is True
     assert task.closed is True
+
+
+def test_upload_dataset_finalises_and_returns_id(fake_clearml, tmp_path):
+    dataset = fake_clearml.Dataset.create.return_value
+    dataset.id = "ds-1"
+
+    dataset_id = upload_dataset_to_clearml(tmp_path, name="class-examples", tags=["@tag"], description="from seed 42")
+
+    assert dataset_id == "ds-1"
+    create_kwargs = fake_clearml.Dataset.create.call_args.kwargs
+    assert create_kwargs["dataset_project"] == PROJECT_NAME
+    assert create_kwargs["description"] == "from seed 42"
+    dataset.add_files.assert_called_once_with(path=tmp_path)
+    dataset.upload.assert_called_once()
+    dataset.finalize.assert_called_once()
+
+
+def test_download_dataset_returns_cached_folder(fake_clearml, tmp_path):
+    dataset = fake_clearml.Dataset.get.return_value
+    dataset.get_local_copy.return_value = str(tmp_path)
+
+    assert download_dataset_from_clearml("ds-1") == tmp_path
+    fake_clearml.Dataset.get.assert_called_once_with(dataset_id="ds-1", only_completed=True)
+
+
+def make_parser(**kwargs):
+    parser = argparse.ArgumentParser()
+    add_tracking_args(parser, **kwargs)
+    return parser
+
+
+def test_add_tracking_args_gives_the_shared_defaults():
+    args = make_parser().parse_args(["--responsible", NAMES[0]])
+    assert args.responsible == NAMES[0]
+    assert args.run_type == "debugging"
+    assert args.issue_id == ""
+
+
+def test_add_tracking_args_requires_responsible_by_default():
+    with pytest.raises(SystemExit):
+        make_parser().parse_args([])
+
+
+def test_add_tracking_args_can_make_responsible_optional():
+    args = make_parser(responsible_required=False).parse_args([])
+    assert args.responsible is None
+
+
+@pytest.mark.parametrize("argv", [["--responsible", "Not A Teammate"], ["--responsible", NAMES[0], "--issue-id", "ABC-1"]])
+def test_add_tracking_args_rejects_invalid_values(argv):
+    with pytest.raises(SystemExit):
+        make_parser().parse_args(argv)

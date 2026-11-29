@@ -1,3 +1,5 @@
+"""Build stratified PlantVillage splits, image transforms and data loaders."""
+
 from datasets import load_dataset
 from torchvision import transforms
 from torch.utils.data import DataLoader
