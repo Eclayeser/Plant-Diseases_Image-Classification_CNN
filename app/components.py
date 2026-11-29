@@ -18,3 +18,17 @@ class LeafImage(gr.Image):
             raise gr.Error(f"This image is too large (max {2 * Image.MAX_IMAGE_PIXELS // 1_000_000} megapixels).") from err
         except IMAGE_READ_ERRORS as err:
             raise gr.Error("Couldn't read this file. Upload a JPG or PNG photo of a leaf.") from err
+
+class ModelDropdown(gr.Dropdown):
+    """Reset to the configured default model instead of an empty value."""
+
+    reset_value = None
+
+    def get_block_name(self):
+        return "dropdown"
+
+    def postprocess(self, value):
+        if value is None:
+            value = self.reset_value
+
+        return super().postprocess(value)
