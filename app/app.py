@@ -156,11 +156,13 @@ def build_ui(classifier, model_names=None, default_model=None):
     if model_names is None:
         inputs = image_input
         predict_fn = predict_single
+        gallery = sorted(GALLERY_DIR.glob("*.jpg"))
         examples = [[str(path)] for path in gallery]
     else:
         selector = build_model_selector(model_names, default_model)
         inputs = [image_input, selector]
         predict_fn = predict_selected
+        gallery = sorted(GALLERY_DIR.glob("*.jpg"))
         examples = [[str(path)] for path in gallery]
 
     examples_dataset = gr.Dataset(
