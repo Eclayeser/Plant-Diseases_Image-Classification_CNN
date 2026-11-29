@@ -10,6 +10,7 @@ from PIL import Image
 
 import leafapp.config
 from app.app import GALLERY_DIR, build_batch_ui, build_ui, format_class_name, predict_batch, MAX_BATCH_FILES, display_name, ABOUT_MODELS, APP_TITLE
+from app.app import LOW_CONFIDENCE_MESSAGE, LOW_CONFIDENCE_THRESHOLD
 from leafapp.predict import LeafClassifier
 
 import json
@@ -322,6 +323,41 @@ def test_predict_has_no_warning_for_a_leaf():
     assert "No leaf found" not in html
 
 
+def low_confidence_predictions(top_class="Tomato___Leaf_Mold", probability=LOW_CONFIDENCE_THRESHOLD - 0.1):
+    """Predictions whose top class has the given probability."""
+    return [(top_class, probability)] + PREDICTIONS[1:5]
+
+
+def test_predict_warns_when_confidence_is_low():
+    """A leaf prediction below the threshold gets a "Not sure" message above the chart."""
+    demo = build_ui(FakeClassifier(low_confidence_predictions()))
+
+    html, _ = demo.fn(Image.new("RGB", (300, 200), color="green"))
+
+    assert html.startswith(LOW_CONFIDENCE_MESSAGE)
+    assert "Top 5 Predictions" in html
+
+
+@pytest.mark.parametrize("probability", [LOW_CONFIDENCE_THRESHOLD, 0.9])
+def test_predict_has_no_low_confidence_warning_at_or_above_threshold(probability):
+    """A prediction at or above the threshold shows the chart without the message."""
+    demo = build_ui(FakeClassifier(low_confidence_predictions(probability=probability)))
+
+    html, _ = demo.fn(Image.new("RGB", (300, 200), color="green"))
+
+    assert LOW_CONFIDENCE_MESSAGE not in html
+
+
+def test_predict_no_leaf_message_takes_priority_over_low_confidence():
+    """A low-confidence background prediction shows only the "No leaf found" message."""
+    demo = build_ui(FakeClassifier(low_confidence_predictions(top_class="Background_without_leaves")))
+
+    html, _ = demo.fn(Image.new("RGB", (300, 200), color="green"))
+
+    assert "No leaf found" in html
+    assert LOW_CONFIDENCE_MESSAGE not in html
+
+
 def test_predict_shows_examples_of_top_class(tmp_path, monkeypatch):
     """A leaf prediction shows the example images of the top class with its name."""
     class_folder = tmp_path / "Tomato___Leaf_Mold"
@@ -410,6 +446,33 @@ def test_predict_batch_returns_one_row_per_image(tmp_path):
         ["leaf1.jpg", "Tomato - Leaf Mold", "60.0%"],
         ["leaf2.jpg", "Tomato - Leaf Mold", "60.0%"],
     ]
+
+
+def test_predict_batch_marks_low_confidence_rows(tmp_path):
+    """A prediction below the threshold is shown as "Not sure" with the class in brackets."""
+    path = str(save_leaf_image(tmp_path, "leaf.jpg"))
+
+    rows = predict_batch(FakeClassifier(low_confidence_predictions()), [path])
+
+    assert rows == [["leaf.jpg", "Not sure (Tomato - Leaf Mold)", "40.0%"]]
+
+
+def test_predict_batch_does_not_mark_rows_at_the_threshold(tmp_path):
+    """A prediction exactly at the threshold keeps its normal label."""
+    path = str(save_leaf_image(tmp_path, "leaf.jpg"))
+
+    rows = predict_batch(FakeClassifier(low_confidence_predictions(probability=LOW_CONFIDENCE_THRESHOLD)), [path])
+
+    assert rows == [["leaf.jpg", "Tomato - Leaf Mold", "50.0%"]]
+
+
+def test_predict_batch_keeps_no_leaf_label_when_confidence_is_low(tmp_path):
+    """A low-confidence background prediction is still shown as "No leaf found"."""
+    path = str(save_leaf_image(tmp_path, "leaf.jpg"))
+
+    rows = predict_batch(FakeClassifier(low_confidence_predictions(top_class="Background_without_leaves")), [path])
+
+    assert rows == [["leaf.jpg", "No leaf found", "40.0%"]]
 
 
 def test_predict_batch_skips_unreadable_files(tmp_path):
