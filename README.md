@@ -2,9 +2,9 @@
 
 A web app that identifies plant diseases from a photo of a leaf. For a single photo it shows the five most likely of 39 classes (26 diseases, 12 healthy leaf types and photos without a leaf, across 14 crops); several photos can also be checked at once. It uses a CNN trained from scratch in PyTorch and a ResNet18 transfer-learning model, served with Gradio.
 
-## Team
+## Team 3: Pumpkin Jr
 
-**Team Pumpkin Jr**: 7 members (5CCSAGAP Small Group Project, King's College London)
+5CCSAGAP Small Group Project, King's College London. 7 members:
 
 | Name | GitHub |
 |---|---|
