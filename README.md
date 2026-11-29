@@ -24,12 +24,11 @@ The full list of project links is in [`ProjectLinks.md`](ProjectLinks.md).
 - **Live app:** https://plant-disease-classifier-4r08.onrender.com (free tier: the first visit after 15 idle minutes takes about a minute)
 
 ### Final models 
-
 | Model | ClearML model | Training task | Write-up |
 |---|---|---|---|
-| Wider+Deeper CNN (seed 45) | [`e10c56f879504f13837d47965be973f3`](https://app.clear.ml/projects/93fd565121f041b38b7914098b4df984/models/e10c56f879504f13837d47965be973f3/general) | [`f7139668aca54192892ad23dbe6c5b87`](https://app.clear.ml/projects/93fd565121f041b38b7914098b4df984/tasks/f7139668aca54192892ad23dbe6c5b87/output/log) | [SGP-81](documents/experiments/SGP-81/sgp81_final_production_runs.md) |
-| Wider CNN (seed 44) | [`3fd958c7abcf45af8a420609d8862d94`](https://app.clear.ml/projects/93fd565121f041b38b7914098b4df984/models/3fd958c7abcf45af8a420609d8862d94/general) | [`6c0a69e2d95f4a839db41b10a401ac7b`](https://app.clear.ml/projects/93fd565121f041b38b7914098b4df984/tasks/6c0a69e2d95f4a839db41b10a401ac7b/output/log) | [SGP-81](documents/experiments/SGP-81/sgp81_final_production_runs.md) |
-| ResNet18, transfer learning (seed 44) | [`b42092f277924c0a83afebe689dfdb5f`](https://app.clear.ml/projects/93fd565121f041b38b7914098b4df984/models/b42092f277924c0a83afebe689dfdb5f/general) | [`23edd3eb3f8e436aacbeeef0bbc1775c`](https://app.clear.ml/projects/93fd565121f041b38b7914098b4df984/tasks/23edd3eb3f8e436aacbeeef0bbc1775c/output/log) | [SGP-69](documents/experiments/SGP-69/sgp69_resnet18_full_data.md) |
+| Wider+Deeper CNN (seed 45) | [`e10c56f879504f13837d47965be973f3`](https://app.clear.ml/projects/93fd565121f041b38b7914098b4df984/models/e10c56f879504f13837d47965be973f3/general) | [`f7139668aca54192892ad23dbe6c5b87`](https://app.clear.ml/projects/93fd565121f041b38b7914098b4df984/tasks/f7139668aca54192892ad23dbe6c5b87/output/log) | [Report](documents/experiments/SGP-81/sgp81_final_production_runs.md) |
+| Wider CNN (seed 44) | [`3fd958c7abcf45af8a420609d8862d94`](https://app.clear.ml/projects/93fd565121f041b38b7914098b4df984/models/3fd958c7abcf45af8a420609d8862d94/general) | [`6c0a69e2d95f4a839db41b10a401ac7b`](https://app.clear.ml/projects/93fd565121f041b38b7914098b4df984/tasks/6c0a69e2d95f4a839db41b10a401ac7b/output/log) | [Report](documents/experiments/SGP-81/sgp81_final_production_runs.md) |
+| ResNet18, transfer learning (seed 44) | [`b42092f277924c0a83afebe689dfdb5f`](https://app.clear.ml/projects/93fd565121f041b38b7914098b4df984/models/b42092f277924c0a83afebe689dfdb5f/general) | [`23edd3eb3f8e436aacbeeef0bbc1775c`](https://app.clear.ml/projects/93fd565121f041b38b7914098b4df984/tasks/23edd3eb3f8e436aacbeeef0bbc1775c/output/log) | [Report](documents/experiments/SGP-69/sgp69_resnet18_full_data.md) |
 
 The ClearML links need access to Pumpkin Jr's workspace. The live app runs the model pinned in [`deployment/model.lock.json`](deployment/model.lock.json).
 
@@ -131,11 +130,11 @@ Every task is tagged automatically, so the ClearML task list can be filtered to 
 | Tag | Added to | Use it to find |
 |---|---|---|
 | `@run-type:<type>` | all tasks | e.g. `@run-type:production` for the final runs |
-| `@issue:<id>` | tasks run with `--issue-id` | all runs for one Linear issue, e.g. `@issue:SGP-81` |
+| `@issue:<id>` | tasks run with `--issue-id` | all runs for one Linear issue |
 | `@model:<model type>` | all tasks | runs of one architecture, e.g. `@model:ResNet18` |
 | `@responsible:<name>` | all tasks | runs by one team member |
 | `@config-name:<config name>` | training tasks | runs of one config file |
-| `@task-type:evaluate.py`, `@split:<split>` | evaluation tasks | evaluations, e.g. `@split:test` for the test-set results (SGP-74) |
+| `@task-type:evaluate.py`, `@split:<split>` | evaluation tasks | evaluations, e.g. `@split:test` for the test-set results |
 
 ## Training the model
 
@@ -163,7 +162,7 @@ python train.py --config configs/prototype.yaml --responsible "<your name>"
 ### From a local checkpoint
 ```bash
 python evaluate.py --checkpoint outputs/models/basiccnn_20261105-184800_a3f9c1.pt --responsible "<your name>"
-python evaluate.py --checkpoint outputs/models/basiccnn_20261105-184800_a3f9c1.pt --responsible "<your name>" --split test --run-type comparison --issue-id
+python evaluate.py --checkpoint outputs/models/basiccnn_20261105-184800_a3f9c1.pt --responsible "<your name>" --split test --run-type comparison --issue-id <issue id>
 ```
 Replace the filename with your own checkpoint from `outputs/models/`. `--responsible`, `--run-type` and `--issue-id` work the same as for training (see [Training the model](#training-the-model)).
 
