@@ -611,6 +611,12 @@ Approximate share of AI-generated code: 60%.
 - No tests were changed; the existing tests pass unchanged.
 - Approximate share of AI-generated code: 65%.
 
+## app/app.py, tests/test_app.py (SGP-99, Illia Putintsev)
+
+- Claude suggested the threshold of 0.5 and suggested the code changes and wrote the tests. I changed the warning text and tested locally.
+- Approximate share of AI-generated code: 60%
+
+
 ## SGP-87: Flag Wrong Predictions (Pranay Singh)
 - AI assisted with regression tests and debugging.
 - I manually verified single-image flagging and ran the automated tests.

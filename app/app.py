@@ -18,6 +18,8 @@ ABOUT_MODELS = (APP_DIR / "about_models.md").read_text(encoding="utf-8")
 APP_CSS = (APP_DIR / "style.css").read_text(encoding="utf-8")
 NO_LEAF_CLASS = "Background_without_leaves"
 NO_LEAF_MESSAGE = "<p><strong>No leaf found.</strong> Please, try a photo of a single leaf.</p>"
+LOW_CONFIDENCE_THRESHOLD = 0.5  # below this the model gives its own top answer less than an even chance
+LOW_CONFIDENCE_MESSAGE = "<p><strong>The model is not confident in this prediction.</strong> Please, try a clearer photo of a single leaf.</p>"
 MAX_BATCH_FILES = 20  # keeps memory and request time low on Render's free tier
 APP_TITLE = "Plant Disease Classification"
 DISCLAIMER = "It gives a first opinion for the crops and diseases the model was trained on and is not a diagnosis."
@@ -67,6 +69,11 @@ def display_name(class_name):
     return format_class_name(class_name)
 
 
+def is_low_confidence(class_name, probability):
+    """True when the top prediction is a leaf class with a probability below the threshold."""
+    return class_name != NO_LEAF_CLASS and probability < LOW_CONFIDENCE_THRESHOLD
+
+
 def predict_batch(classifier, files):
     """Return one table row (file name, top prediction, confidence) for each uploaded image."""
     rows = []
@@ -92,6 +99,8 @@ def predict_batch(classifier, files):
 
         top_name, probability = classifier.top_k(image, k=1)[0]
         prediction = display_name(top_name)
+        if is_low_confidence(top_name, probability):
+            prediction = f"Not sure ({prediction})"
 
         confidence = f"{probability * 100:.1f}%"
 
@@ -130,9 +139,11 @@ def build_ui(classifier):
             for name, percent in zip(names, percents)
         )
 
-        top_class = predictions[0][0]
+        top_class, top_probability = predictions[0]
         if top_class == NO_LEAF_CLASS:
             return (NO_LEAF_MESSAGE + chart, gr.update(samples=[], visible=False), prediction_text)
+        if is_low_confidence(top_class, top_probability):
+            chart = LOW_CONFIDENCE_MESSAGE + chart
         examples_for_predicted_folder = EXAMPLES_FOR_PREDICTED_DIR / top_class
         example_pictures = [[str(path)] for path in sorted(examples_for_predicted_folder.glob("*.jpg"))]
 
