@@ -43,6 +43,12 @@ def plot_and_save_misclassified_grid(
         std: list[float] | None = None,
         show: bool = False
     ) -> None:
+    """Save a grid of (image tensor, true class ID, predicted class ID) examples.
+
+    Class IDs index class_names. For normalised images, pass both mean and std
+    to restore their colours. Relative plot paths start at the project root.
+    Set show=True to display the figure after saving it.
+    """
     columns = 4
     rows = max(1, math.ceil(len(misclassified) / columns))
     fig, axes = plt.subplots(
