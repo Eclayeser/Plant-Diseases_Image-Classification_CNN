@@ -21,7 +21,10 @@ NO_LEAF_MESSAGE = "<p><strong>No leaf found.</strong> Please, try a photo of a s
 MAX_BATCH_FILES = 20  # keeps memory and request time low on Render's free tier
 APP_TITLE = "Plant Disease Classification"
 DISCLAIMER = "It gives a first opinion for the crops and diseases the model was trained on and is not a diagnosis."
-FLAGGING_NOTICE = ("Flagging saves prediction labels and confidence scores only, not uploaded images or filenames.")
+FLAGGING_NOTICE = (
+    "Flagging saves prediction labels, confidence scores and a timestamp. "
+    "Uploaded images and filenames are not saved in flag reports."
+)
 UPLOAD_CLEANUP = (600, 600)  # every 10 minutes, delete uploads older than 10 minutes
 SHARED_SETTINGS = {  # settings used by both tabs
     "title": APP_TITLE,
@@ -150,7 +153,7 @@ def build_ui(classifier):
         fn=predict,
         inputs=[LeafImage(type="pil", label="Upload a leaf image"), prediction_state],
         outputs=[gr.HTML(label="Top 5 Predictions"), examples_dataset, prediction_state],
-        description=f"Upload a plant leaf image to identify its disease, or pick one from the gallery below. {DISCLAIMER} {FLAGGING_NOTICE}",        
+        description=f"Upload a plant leaf image to identify its disease, or pick one from the gallery below. {DISCLAIMER}",        
         examples=[[str(path)] for path in sorted(GALLERY_DIR.glob("*.jpg"))],
         cache_examples=False,
         api_name="predict",
@@ -163,6 +166,7 @@ def build_ui(classifier):
     flagger.setup([gr.Textbox(label="Prediction", render=False)], ".gradio/flagged/single")
 
     with demo:
+        gr.Markdown(FLAGGING_NOTICE)
         flag_button = gr.Button("Flag incorrect prediction", visible=False)
         clear_button.click(
             fn=reset_single_flagging,
@@ -222,7 +226,7 @@ def build_batch_ui(classifier):
             column_widths=["30%", "38%", "32%"],
             wrap=True,
         ),
-        description=f"Upload up to {MAX_BATCH_FILES} leaf photos at once to get the top prediction for each one. {DISCLAIMER} {FLAGGING_NOTICE}",
+        description=f"Upload up to {MAX_BATCH_FILES} leaf photos at once to get the top prediction for each one. {DISCLAIMER}",
         api_name="predict_batch",
         **SHARED_SETTINGS,
     )
@@ -230,6 +234,7 @@ def build_batch_ui(classifier):
     flagger = PredictionFlagger()
     flagger.setup([gr.Textbox(label="Prediction", render=False)], ".gradio/flagged/batch")
     with demo:
+        gr.Markdown(FLAGGING_NOTICE)
         with gr.Row(visible=False) as flag_controls:
             row_number = gr.Number(label="Row to flag", precision=0, minimum=1)
             flag_button = gr.Button("Flag incorrect prediction")
