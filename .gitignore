@@ -12,3 +12,4 @@ coverage.xml
 .gradio/
 deployment/model/
 app/*.pyi
+app/class_examples/

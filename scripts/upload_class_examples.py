@@ -1,7 +1,7 @@
 """
 Upload app/class_examples/ to a ClearML Dataset. Run once, by hand.
 
-Afterwards, paste the printed ID into deployment/model.lock.json
+Afterwards, paste the printed ID into deployment/class_examples.lock.json
 as "class_examples_dataset_id".
 """
 from leafapp.config import ROOT

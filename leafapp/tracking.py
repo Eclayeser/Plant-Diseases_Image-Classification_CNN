@@ -347,6 +347,14 @@ def download_onnx_model_from_clearml(model_id: str) -> Path:
     return Path(model.get_weights_package(return_path=True, raise_on_error=True))
 
 
+def download_dataset_from_clearml(dataset_id: str) -> Path:
+    """Download a finalised ClearML Dataset and return the cached folder it was saved to."""
+    from clearml import Dataset
+
+    dataset = Dataset.get(dataset_id=dataset_id, only_completed=True)
+    return Path(dataset.get_local_copy(raise_on_error=True))
+
+
 def to_plain_config(value):
     """Recursively convert ClearML's connected proxy dicts into plain dicts and lists."""
     if isinstance(value, dict):

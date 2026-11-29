@@ -20,6 +20,12 @@ if ! "$PYTHON" -m scripts.fetch_model_from_clearml; then
     exit 1
 fi
 
+# Download the example images pinned in deployment/class_examples.lock.json.
+if ! "$PYTHON" -m scripts.fetch_class_examples_from_clearml; then
+    echo "Error: example image download failed. Check your ClearML credentials (clearml.conf)."
+    exit 1
+fi
+
 echo "Starting local deployment..."
 
 exec "$PYTHON" -m app.app

@@ -33,6 +33,8 @@ jobs:
           fi
       - name: Fetch model from ClearML using model ID in model.lock.json
         run: python -m scripts.fetch_model_from_clearml
+      - name: Fetch class example images using dataset ID in class_examples.lock.json
+        run: python -m scripts.fetch_class_examples_from_clearml
       - name: Check the app loads the model and predicts
         run: |
           python - <<'EOF'
