@@ -189,9 +189,7 @@ def build_ui(classifier, model_names=None, default_model=None):
 
     with demo:
         clear_button.click(lambda: gr.update(samples=[], visible=False), outputs=examples_dataset)
-
     return demo
-
 
 def build_batch_ui(classifier, model_names=None, default_model=None):
     """Build the batch tab, optionally with model selection."""
@@ -264,8 +262,8 @@ def build_deployed_ui():
         list(build_deployed_interfaces()),
         tab_names=["Single image", "Batch prediction"],
     )
-    demo.title = APP_TITLE
-    demo.delete_cache = UPLOAD_CLEANUP
+    demo.title = APP_TITLE  # browser tab title, otherwise it says "Gradio"
+    demo.delete_cache = UPLOAD_CLEANUP  # TabbedInterface does not take this setting from its tabs
     return demo
 
 
