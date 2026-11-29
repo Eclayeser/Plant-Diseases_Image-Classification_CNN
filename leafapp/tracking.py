@@ -110,7 +110,7 @@ def build_non_zero_shapes(matrix: np.ndarray) -> list[dict[str, Any]]:
 
 
 def build_confusion_layout(matrix: np.ndarray) -> dict[str, Any]:
-    """Build the layout for the normalised confusion matrix."""
+    """Build cell labels and outlines from raw counts for the row-percentage heatmap."""
 
     layout = {
         "width": 1800,
