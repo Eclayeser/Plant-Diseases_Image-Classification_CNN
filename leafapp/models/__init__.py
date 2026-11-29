@@ -1,1 +1,1 @@
-# Selects and constructs a model from its configured name.
+"""CNN and ResNet architectures for plant disease classification."""

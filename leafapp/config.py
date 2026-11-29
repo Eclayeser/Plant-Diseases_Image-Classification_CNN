@@ -1,3 +1,5 @@
+"""Load experiment settings and define shared project paths."""
+
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent

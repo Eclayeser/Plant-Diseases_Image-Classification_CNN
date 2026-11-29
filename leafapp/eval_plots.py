@@ -8,7 +8,9 @@ from matplotlib.figure import Figure
 import numpy as np
 import seaborn
 import torch
+from torchvision import transforms
 
+from leafapp.corruptions import CORRUPTIONS, SEVERITIES, Corrupt
 from leafapp.config import ROOT
 from leafapp.labels import format_class_name
 
@@ -24,6 +26,11 @@ def _save_figure(fig: Figure, plot_path: str | Path, show: bool) -> None:
 
 
 def prepare_image_for_plotting(image, mean=None, std=None) -> torch.Tensor:
+    """Convert a channels-first image tensor to (height, width, channels) for display.
+
+    Pass both per-channel mean and std to undo normalisation, or omit both.
+    The returned tensor is clipped to the range [0, 1].
+    """
     picture = image.permute(1, 2, 0)
     if mean is not None:
         picture = picture * torch.tensor(std) + torch.tensor(mean)
@@ -38,6 +45,12 @@ def plot_and_save_misclassified_grid(
         std: list[float] | None = None,
         show: bool = False
     ) -> None:
+    """Save a grid of (image tensor, true class ID, predicted class ID) examples.
+
+    Class IDs index class_names. For normalised images, pass both mean and std
+    to restore their colours. Relative plot paths start at the project root.
+    Set show=True to display the figure after saving it.
+    """
     columns = 4
     rows = max(1, math.ceil(len(misclassified) / columns))
     fig, axes = plt.subplots(
@@ -107,6 +120,11 @@ def plot_and_save_confusion_matrix(
         plot_path: str | Path,
         show: bool = False
     ) -> None:
+    """Save a heatmap of integer counts with true classes on rows and predictions on columns.
+
+    Both axes follow class_names order. Relative plot paths start at the
+    project root. Set show=True to display the figure after saving it.
+    """
     fig = plt.figure(figsize=(20, 17))
 
     seaborn.heatmap(
@@ -123,4 +141,24 @@ def plot_and_save_confusion_matrix(
     plt.title("CNN Confusion Matrix")
 
     plt.xticks(rotation=60, ha="right")
+    _save_figure(fig, plot_path, show)
+
+
+def plot_and_save_corruption_examples(image, plot_path, image_size=128, show=False) -> None:
+    """Save a grid showing one image clean and under every corruption at each severity.
+
+    One row per corruption; the columns are the clean image and severities 1 to 3.
+    """
+    clean = transforms.Compose([transforms.Resize((image_size, image_size)), transforms.ToTensor()])(image)
+    fig, axes = plt.subplots(len(CORRUPTIONS), len(SEVERITIES) + 1, figsize=(8, 2 * len(CORRUPTIONS)), squeeze=False)
+
+    for row, name in enumerate(CORRUPTIONS):
+        pictures = [(f"{name}: clean", clean)] + [
+            (f"severity {severity}", Corrupt(name, severity)(clean)) for severity in SEVERITIES
+        ]
+        for col, (title, picture) in enumerate(pictures):
+            axes[row, col].imshow(prepare_image_for_plotting(picture).numpy())
+            axes[row, col].set_title(title, fontsize=8)
+            axes[row, col].axis("off")
+
     _save_figure(fig, plot_path, show)

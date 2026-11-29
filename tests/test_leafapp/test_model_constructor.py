@@ -1,3 +1,5 @@
+"""Check model selection and construction from experiment settings."""
+
 import pytest
 import torch
 from leafapp.models.cnn import BasicCNN

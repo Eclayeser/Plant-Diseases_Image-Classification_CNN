@@ -1,4 +1,5 @@
-# Runs the whole pipeline once on tiny fake data: train, evaluate, export to ONNX and predict.
+"""Exercise training, evaluation, ONNX export and prediction on synthetic data."""
+
 from unittest.mock import MagicMock
 
 from PIL import Image

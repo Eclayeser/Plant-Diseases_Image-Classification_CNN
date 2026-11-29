@@ -50,7 +50,7 @@ python train.py --config configs/prototype_small_data_frac.yaml --responsible "<
 python train.py --responsible "<your name>" --save-interval 1                                                                 # save a snapshot every epoch
 ```
 - Settings (data fraction, image size, batch size, model channels, learning rate, epochs, seed) are read from the chosen config file.
-- `normalize` under `data:` sets how image colours are normalised: `false` (default), `imagenet` (ImageNet's mean and std, needed for ResNet18; older configs write this as `true`), or `plant_village` (our training split's own mean and std, computed by `compute_norm_stats.py`).
+- `normalize` under `data:` sets how image colours are normalised: `false` (default), `imagenet` (ImageNet's mean and std, needed for ResNet18; older configs write this as `true`), or `plant_village` (our training split's own mean and std). To reproduce the PlantVillage statistics, run `python -m scripts.compute_norm_stats` from the repository root.
 - `patience` and `min_delta` under `train:` turn on early stopping: training stops once the validation loss fails to beat its best by more than `min_delta` (default `0.0`) for `patience` epochs in a row, so `epochs` becomes the maximum. Leave `patience` out to train all epochs. The stop epoch is printed and logged to ClearML as `stopped_epoch`, and the best checkpoint is still the epoch with the lowest validation loss. Example: `configs/cnn_wider_normalize_plant_village_early_stopping.yaml`.
 - Each epoch prints train and validation loss, accuracy and f1 score.
 - Each epoch's validation confusion matrix is reported to the ClearML task's Plots tab, with actual labels on rows and predicted labels on columns.
@@ -168,7 +168,8 @@ The coverage settings are in `pyproject.toml`.
 ## Deployment
 
 There are two ways to run the app. Both serve `app/app.py` with the same ONNX
-model, which is pinned in `deployment/model.lock.json` and downloaded from
+model, pinned in `deployment/model.lock.json`, and the same example images,
+pinned in `deployment/class_examples.lock.json`. Both are downloaded from
 ClearML. Both need ClearML credentials (see [Running ClearML](#running-clearml)).
 
 ### Option 1: Local (SGP-5)
@@ -187,7 +188,7 @@ bash deployment/setup_and_run.sh
 bash deployment/run_local.sh
 ```
 
-Each run downloads the pinned model, then starts the app. For more detail, see
+Each run downloads the pinned model and example images, then starts the app. For more detail, see
 the [Local Deployment Guide](deployment/LOCAL_DEPLOYMENT.md).
 
 ### Option 2: Cloud on Render (SGP-49)
@@ -199,7 +200,7 @@ Live at: *(URL added once the Render service is created)*
   `render.yaml`. Merges that only change Markdown files, `documents/`,
   `notebooks/`, `configs/` or `tests/` don't redeploy.
 - Render installs `requirements-deploy.txt` (no torch), downloads the pinned
-  model and runs `python -m app.app`. The configuration is in `render.yaml`.
+  model and example images and runs `python -m app.app`. The configuration is in `render.yaml`.
 - If a build fails, the previous version stays live.
 - On the free tier, the app sleeps after 15 minutes without visitors, and the
   first visit after that takes about a minute.
@@ -221,7 +222,7 @@ Live at: *(URL added once the Render service is created)*
 To roll back, set the previous model ID (from the git history of
 `model.lock.json`) and merge to `main`.
 
-### Example images (SGP-64)
+### Example images (SGP-64, SGP-72)
 
 The app shows a gallery of example leaf images from `app/gallery/`, so users
 can click one to get a prediction without uploading their own. The script
@@ -234,4 +235,18 @@ python -m scripts.save_example_images
 ```
 
 Any `.jpg` added to `app/gallery/` is shown in the gallery automatically.
+
+The same script also saves 3 train-split images per class to
+`app/class_examples/<class name>/`. After a prediction, the app shows the ones
+for the top class, or none when no leaf is found or the images are missing.
+
+These images are not stored in git (`app/class_examples/` is git-ignored).
+They are a ClearML Dataset pinned in `deployment/class_examples.lock.json`.
+`python -m scripts.fetch_class_examples_from_clearml` downloads them, and the
+local launchers and the Render build run it for you. To change them:
+
+1. Regenerate them with `python -m scripts.save_example_images`.
+2. Upload them with `python -m scripts.upload_class_examples`.
+3. Put the printed dataset ID in `deployment/class_examples.lock.json`, then
+   open a PR and merge it to `main`.
 

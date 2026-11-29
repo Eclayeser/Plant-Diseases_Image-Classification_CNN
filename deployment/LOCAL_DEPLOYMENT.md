@@ -8,9 +8,11 @@ Runs the Gradio interface with the deployed ONNX model at http://localhost:8080 
 - On macOS: Apple Silicon and macOS 14 or later (the pinned `onnxruntime` has no wheels for older Macs)
 - ClearML credentials in `clearml.conf` (see [Running ClearML](../README.md#running-clearml))
 
-The model is not stored in the repository. The scripts download the model
-pinned in `deployment/model.lock.json` from ClearML, which is the same model
-as the cloud deployment.
+The model and the example images shown after a prediction are not stored in
+the repository. The scripts download the model pinned in
+`deployment/model.lock.json` and the images pinned in
+`deployment/class_examples.lock.json` from ClearML. They are the same as in
+the cloud deployment.
 
 ## macOS / Linux
 
@@ -58,6 +60,9 @@ python -m app.app
 ```
 
 The export needs the full `requirements.txt`, because it uses torch.
+
+Run `python -m scripts.fetch_class_examples_from_clearml` once first if you
+also want the example images after a prediction.
 
 ## Notes
 

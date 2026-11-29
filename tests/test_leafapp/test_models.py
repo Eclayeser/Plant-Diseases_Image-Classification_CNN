@@ -1,3 +1,5 @@
+"""Exercise model output shapes, pooling and regularisation choices."""
+
 import pytest
 import torch
 from torch import nn

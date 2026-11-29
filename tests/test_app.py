@@ -1,3 +1,5 @@
+"""Test the Gradio interface, upload handling and displayed predictions."""
+
 import runpy
 import sys
 
@@ -53,7 +55,7 @@ def test_predict_returns_top_5_html():
     demo = build_ui(classifier)
     image = Image.new("RGB", (300, 200), color="green")
 
-    html = demo.fn(image)
+    html, _ = demo.fn(image)
 
     assert classifier.calls == [(image, 5)]
 
@@ -65,11 +67,14 @@ def test_predict_returns_top_5_html():
 
 
 def test_predict_without_image():
-    """With no image uploaded, predict returns None for both outputs and doesn't call the model."""
+    """With no image uploaded, predict returns no chart, hides the examples and doesn't call the model."""
     classifier = FakeClassifier(PREDICTIONS)
     demo = build_ui(classifier)
 
-    assert demo.fn(None) is None
+    html, examples = demo.fn(None)
+
+    assert html is None
+    assert examples["visible"] is False
     assert classifier.calls == []
 
 
@@ -170,7 +175,7 @@ def test_predict_works_on_example_images():
 
     for path in images:
         image = Image.open(path)
-        result = demo.fn(image)
+        result, _ = demo.fn(image)
         image.close()
 
         assert "Top 5 Predictions" in result, f"{path.name} should give a prediction chart"
@@ -198,7 +203,7 @@ def test_predict_warns_when_no_leaf_found():
     demo = build_ui(FakeClassifier(predictions))
     image = Image.new("RGB", (300, 200), color="green")
 
-    html = demo.fn(image)
+    html, _ = demo.fn(image)
 
     assert "No leaf found" in html
 
@@ -208,9 +213,43 @@ def test_predict_has_no_warning_for_a_leaf():
     demo = build_ui(FakeClassifier(PREDICTIONS))
     image = Image.new("RGB", (300, 200), color="green")
 
-    html = demo.fn(image)
+    html, _ = demo.fn(image)
 
     assert "No leaf found" not in html
+
+
+def test_predict_shows_examples_of_top_class(tmp_path, monkeypatch):
+    """A leaf prediction shows the example images of the top class with its name."""
+    class_folder = tmp_path / "Tomato___Leaf_Mold"
+    class_folder.mkdir()
+    paths = [save_leaf_image(class_folder, f"{n}.jpg") for n in (1, 2, 3)]
+    monkeypatch.setattr("app.app.EXAMPLES_FOR_PREDICTED_DIR", tmp_path)
+    demo = build_ui(FakeClassifier(PREDICTIONS))
+
+    _, examples = demo.fn(Image.new("RGB", (300, 200), color="green"))
+
+    assert examples["visible"] is True
+    assert examples["samples"] == [[str(path)] for path in paths]
+    assert examples["label"] == "Examples of Tomato - Leaf Mold"
+
+
+def test_predict_hides_examples_when_no_leaf_found():
+    """When no leaf is found, the examples are emptied and hidden."""
+    predictions = [("Background_without_leaves", 0.9)] + PREDICTIONS[:4]
+    demo = build_ui(FakeClassifier(predictions))
+    image = Image.new("RGB", (300, 200), color="green")
+
+    _, examples = demo.fn(image)
+
+    assert examples["visible"] is False
+    assert examples["samples"] == []
+
+
+def test_examples_output_is_a_dataset():
+    """The second output is the Dataset that shows the example thumbnails."""
+    demo = build_ui(FakeClassifier(PREDICTIONS))
+
+    assert isinstance(demo.output_components[1], gr.Dataset)
 
 
 def test_unreadable_file_shows_a_clear_error(tmp_path):

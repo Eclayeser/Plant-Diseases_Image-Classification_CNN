@@ -1,3 +1,5 @@
+"""Extend the baseline CNN with dropout or batch normalisation."""
+
 from leafapp.models import cnn
 
 
