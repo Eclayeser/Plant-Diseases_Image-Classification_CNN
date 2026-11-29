@@ -20,9 +20,9 @@ def load_config(path):
         cfg = yaml.safe_load(f)      # turns the YAML into a normal Python dict
     return cfg
 
-def load_model_registry(path):
+def load_model_registry(path=None):
     """Read the model configuration and validate selectable models."""
-    path = Path(path)
+    path = Path(path) if path is not None else MODEL_DIR.parent / "model.lock.json"
 
     with path.open(encoding="utf-8") as file:
         registry = json.load(file)

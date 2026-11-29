@@ -6,7 +6,7 @@ from pathlib import Path
 import gradio as gr
 from PIL import Image
 from app.components import LeafImage, IMAGE_READ_ERRORS, ModelDropdown
-from leafapp.config import MODEL_DIR, MODEL_FILE, LABELS_FILE, MODEL_CONFIG_FILE, ROOT
+from leafapp.config import MODEL_DIR, MODEL_FILE, LABELS_FILE, MODEL_CONFIG_FILE
 from leafapp.config import load_model_registry
 from leafapp.labels import format_class_name
 from leafapp.predict import LeafClassifier, ModelManager
@@ -229,7 +229,7 @@ def build_deployed_interfaces(model_dir=None):
     if model_dir is not None:
         classifier = LeafClassifier.from_dir(model_dir)
         return build_ui(classifier), build_batch_ui(classifier)
-    registry = load_model_registry(ROOT / "deployment" / "model.lock.json")
+    registry = load_model_registry()
     models = registry["models"]
     if len(models) == 1:
         classifier = LeafClassifier.from_dir(MODEL_DIR)

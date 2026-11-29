@@ -177,7 +177,7 @@ def setup_multi_model_deployment(tmp_path, monkeypatch):
         json.dumps({"model_id": "model-1", "models": models})
     )
 
-    monkeypatch.setattr(app_module, "ROOT", tmp_path)
+    monkeypatch.setattr(leafapp.config, "MODEL_DIR", model_root)
     monkeypatch.setattr(app_module, "MODEL_DIR", model_root)
 
     return model_root

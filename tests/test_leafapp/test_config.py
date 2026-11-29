@@ -55,3 +55,22 @@ def test_invalid_registry(tmp_path, models, error):
 
     with pytest.raises(ValueError, match=error):
         load_model_registry(path)
+
+def test_load_model_registry_default_path(tmp_path, monkeypatch):
+    import leafapp.config as config
+
+    model_dir = tmp_path / "model"
+    model_dir.mkdir()
+
+    registry = {
+        "model_id": "model-1",
+        "models": MODELS,
+    }
+
+    (tmp_path / "model.lock.json").write_text(
+        json.dumps(registry), encoding="utf-8"
+    )
+
+    monkeypatch.setattr(config, "MODEL_DIR", model_dir)
+
+    assert load_model_registry() == registry

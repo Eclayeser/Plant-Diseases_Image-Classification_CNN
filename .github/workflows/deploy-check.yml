@@ -42,10 +42,9 @@ jobs:
           from tempfile import TemporaryDirectory
           from PIL import Image
           from app.app import build_deployed_interfaces
-          from leafapp.config import ROOT
           from leafapp.config import load_model_registry
 
-          registry = load_model_registry(ROOT / "deployment" / "model.lock.json")
+          registry = load_model_registry()
           models = registry["models"]
           single, batch = build_deployed_interfaces()
           image = Image.new("RGB", (300, 200), "green")
