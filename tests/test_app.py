@@ -527,3 +527,26 @@ def test_gallery_does_not_override_selected_model():
     handler = demo.examples_handler
     assert handler.inputs_with_examples == [demo.input_components[0]]
     assert all(len(example) == 1 for example in handler.examples)
+
+def test_model_registry_reordering_preserves_model_identity(tmp_path, monkeypatch):
+    from app.app import build_deployed_interfaces
+    model_root = setup_multi_model_deployment(tmp_path, monkeypatch)
+
+    lock_file = tmp_path / "deployment" / "model.lock.json"
+    registry = json.loads(lock_file.read_text())
+    registry["models"].reverse()
+    lock_file.write_text(json.dumps(registry))
+
+    loaded = []
+    def fake_from_dir(cls, path):
+        loaded.append(path)
+        return FakeClassifier(PREDICTIONS)
+
+    monkeypatch.setattr(LeafClassifier, "from_dir", classmethod(fake_from_dir))
+
+    single, _ = build_deployed_interfaces()
+    image = Image.new("RGB", (32, 32), "green")
+    single.fn(image, "Model 1")
+    single.fn(image, "Model 3")
+
+    assert loaded == [model_root / "model-0", model_root / "model-2"]
