@@ -33,7 +33,7 @@ Everyone reported that they are aware of their next duties.
 7. Two new issues were opened after the meeting: large images exceeding Render's memory limit (SGP-93) and pytest coverage improvement (SGP-94)
 
 
-### New TODOs - Cycle 5
+### TODOs - Cycle 5
 - **Final Production Runs**, Mario, SGP-81
 - **Evaluate the final models using testing data**, Mario, SGP-74
 - **Train ResNet18 on the full data for the transfer-learning comparison**, Reon, SGP-69
