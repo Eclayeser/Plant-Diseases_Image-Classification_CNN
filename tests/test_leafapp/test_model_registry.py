@@ -22,7 +22,7 @@ def test_load_three_models(tmp_path):
     assert load_model_registry(path) == registry
 
 @pytest.mark.parametrize("models, error", [
-    ([MODELS[0], {**MODELS[1], "name": "Model 1"}], "duplicate"),
+    ([MODELS[0], {**MODELS[1], "name": "Model 1"}], "duplicate model names"),
     ([MODELS[1]], "default"),
     ([{"name": "", "model_id": "model-1"}], "valid name"),
     ([{"name": 123, "model_id": "model-1"}], "valid name"),
@@ -40,6 +40,6 @@ def test_invalid_registry(tmp_path, models, error):
         "model_id": "model-1",
         "models": models,
     }))
-    
+
     with pytest.raises(ValueError, match=error):
         load_model_registry(path)

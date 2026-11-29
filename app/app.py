@@ -116,7 +116,7 @@ def build_model_selector(model_names, default_model=None):
     )
 
     selector.reset_value = default_model
-    
+
     return selector
 
 def format_predictions(predictions):
