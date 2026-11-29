@@ -37,6 +37,8 @@ The ClearML links need access to Pumpkin Jr's workspace. The live app runs the m
 | Document | What it contains |
 |---|---|
 | [`documents/architecture.md`](documents/architecture.md) | Architecture diagram, repository layout and how the components connect |
+| [`documents/requirements_and_success_criteria.md`](documents/requirements_and_success_criteria.md) | Requirements and the success criteria fixed before the test-set evaluation, with the results |
+| [`documents/model_card.md`](documents/model_card.md) | Model card for the three final models: intended use, results, fairness, robustness, safety, privacy and environmental impact |
 | [`documents/data_card.md`](documents/data_card.md) | Data card: dataset source, licence, class distribution, split sizes, preprocessing and known limitations |
 | [`notebooks/eda.ipynb`](notebooks/eda.ipynb) | Exploratory data analysis: class counts and split shares |
 | [`documents/testing.md`](documents/testing.md) | Test strategy: what is tested at which level and why |
