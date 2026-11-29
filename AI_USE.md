@@ -605,3 +605,8 @@ Approximate share of AI-generated code: 60%.
 - Data preparation and augmentation was reviewed by Claude and I added suggested changes.
 - Known limitations was reviewed by Claude and I added suggested changes.
 - Approximate share of AI-generated code: 15%; approximate share of AI-generated documentation: 25%.
+
+## evaluate.py, train.py (SGP-97, Mario Cavicchioli)
+- Claude suggested how to split both `main` functions and helped me write the helper functions and the `TrainingRun` state object by providing skeletons for me to fill in the gaps.
+- No tests were changed; the existing tests pass unchanged.
+- Approximate share of AI-generated code: 65%.
