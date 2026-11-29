@@ -109,23 +109,26 @@ def flag_single_prediction(prediction, flagger):
 def build_ui(classifier):
     """Build the Gradio interface"""
 
-    def predict(image):
+    def predict(image, _previous_prediction=None):
         if image is None:
-            return None, gr.update(samples=[], visible=False)
+            return None, gr.update(samples=[], visible=False), None
 
         predictions = classifier.top_k(image, k=5)
         names = [display_name(name) for name, _ in predictions]
         percents = [round(probability * 100, 1) for _, probability in predictions]
         chart = prediction_chart_html(names, percents)
+        prediction_text = "; ".join(
+            f"{name}: {percent:.1f}%"
+            for name, percent in zip(names, percents)
+        )
 
         top_class = predictions[0][0]
         if top_class == NO_LEAF_CLASS:
-            return NO_LEAF_MESSAGE + chart, gr.update(samples=[], visible=False)
-
+            return (NO_LEAF_MESSAGE + chart, gr.update(samples=[], visible=False), prediction_text)
         examples_for_predicted_folder = EXAMPLES_FOR_PREDICTED_DIR / top_class
         example_pictures = [[str(path)] for path in sorted(examples_for_predicted_folder.glob("*.jpg"))]
         
-        return chart, gr.update(samples=example_pictures, visible=bool(example_pictures), label=f"Examples of {format_class_name(top_class)}")
+        return (chart, gr.update(samples=example_pictures, visible=bool(example_pictures), label=f"Examples of {format_class_name(top_class)}",), prediction_text)
 
     examples_dataset = gr.Dataset(
         components=["image"],
@@ -136,12 +139,15 @@ def build_ui(classifier):
         render=False,
     )
 
+    prediction_state = gr.State(value=None)
+
     demo = gr.Interface(
         fn=predict,
-        inputs=LeafImage(type="pil", label="Upload a leaf image"),
-        outputs=[gr.HTML(label="Top 5 Predictions"), examples_dataset],
+        inputs=[LeafImage(type="pil", label="Upload a leaf image"), prediction_state],
+        outputs=[gr.HTML(label="Top 5 Predictions"), examples_dataset, prediction_state],
         description=f"Upload a plant leaf image to identify its disease, or pick one from the gallery below. {DISCLAIMER}",
         examples=[[str(path)] for path in sorted(GALLERY_DIR.glob("*.jpg"))],
+        cache_examples=False,
         api_name="predict",
         **SHARED_SETTINGS,
     )
@@ -165,7 +171,7 @@ def build_ui(classifier):
 
         flag_button.click(
             fn=lambda prediction: flag_single_prediction(prediction, flagger),
-            inputs=demo.output_components[0],
+            inputs=prediction_state,
             outputs=None,
             api_visibility="private",
         )

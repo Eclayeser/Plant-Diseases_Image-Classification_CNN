@@ -55,7 +55,7 @@ def test_predict_returns_top_5_html():
     demo = build_ui(classifier)
     image = Image.new("RGB", (300, 200), color="green")
 
-    html, _ = demo.fn(image)
+    html, _, _ = demo.fn(image)
 
     assert classifier.calls == [(image, 5)]
 
@@ -71,11 +71,12 @@ def test_predict_without_image():
     classifier = FakeClassifier(PREDICTIONS)
     demo = build_ui(classifier)
 
-    html, examples = demo.fn(None)
+    html, examples, prediction_text = demo.fn(None)
 
     assert html is None
     assert examples["visible"] is False
     assert classifier.calls == []
+    assert prediction_text is None
 
 
 def run_app_main(monkeypatch):
@@ -175,7 +176,7 @@ def test_predict_works_on_example_images():
 
     for path in images:
         image = Image.open(path)
-        result, _ = demo.fn(image)
+        result, _, _ = demo.fn(image)
         image.close()
 
         assert "Top 5 Predictions" in result, f"{path.name} should give a prediction chart"
@@ -203,7 +204,7 @@ def test_predict_warns_when_no_leaf_found():
     demo = build_ui(FakeClassifier(predictions))
     image = Image.new("RGB", (300, 200), color="green")
 
-    html, _ = demo.fn(image)
+    html, _, _ = demo.fn(image)
 
     assert "No leaf found" in html
 
@@ -213,7 +214,7 @@ def test_predict_has_no_warning_for_a_leaf():
     demo = build_ui(FakeClassifier(PREDICTIONS))
     image = Image.new("RGB", (300, 200), color="green")
 
-    html, _ = demo.fn(image)
+    html, _, _ = demo.fn(image)
 
     assert "No leaf found" not in html
 
@@ -226,7 +227,7 @@ def test_predict_shows_examples_of_top_class(tmp_path, monkeypatch):
     monkeypatch.setattr("app.app.EXAMPLES_FOR_PREDICTED_DIR", tmp_path)
     demo = build_ui(FakeClassifier(PREDICTIONS))
 
-    _, examples = demo.fn(Image.new("RGB", (300, 200), color="green"))
+    _, examples, _ = demo.fn(Image.new("RGB", (300, 200), color="green"))
 
     assert examples["visible"] is True
     assert examples["samples"] == [[str(path)] for path in paths]
@@ -239,7 +240,7 @@ def test_predict_hides_examples_when_no_leaf_found():
     demo = build_ui(FakeClassifier(predictions))
     image = Image.new("RGB", (300, 200), color="green")
 
-    _, examples = demo.fn(image)
+    _, examples, _ = demo.fn(image)
 
     assert examples["visible"] is False
     assert examples["samples"] == []
@@ -511,3 +512,15 @@ def test_single_flag_visibility(prediction, visible):
 def test_batch_flag_visibility(rows, visible):
     from app.app import batch_flag_visibility
     assert batch_flag_visibility(rows)["visible"] == visible
+
+def test_single_prediction_returns_readable_feedback():
+    demo = build_ui(FakeClassifier(PREDICTIONS))
+    image = Image.new("RGB", (32, 32), "green")
+
+    _, _, prediction_text = demo.fn(image)
+
+    expected = "; ".join(
+        f"{display_name(name)}: {probability * 100:.1f}%"
+        for name, probability in PREDICTIONS[:5])
+
+    assert prediction_text == expected
