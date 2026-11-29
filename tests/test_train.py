@@ -5,7 +5,8 @@ import pytest
 import torch
 from torch import nn
 import train
-from train import train_one_epoch, parse_args, RUN_TYPES
+from train import train_one_epoch, parse_args
+from leafapp.tracking import RUN_TYPES
 from tests.shared_helpers import (
     FAKE_CLASS_NAMES,
     VALID_NAME,

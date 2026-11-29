@@ -20,9 +20,6 @@ from leafapp.config import ROOT
 from leafapp.data import get_loaders, get_normalization_stats
 from leafapp.checkpoints import load_checkpoint
 from leafapp.tracking import (
-    NAMES,
-    RUN_TYPES,
-    validate_issue_id,
     sanitise_name,
     initialise_task,
     close_task,
@@ -35,6 +32,7 @@ from leafapp.tracking import (
     ARTIFACTS,
     build_tags,
     PROJECT_NAME,
+    add_tracking_args,
 )
 
 REPORTS_DIR = ROOT / "outputs" / "eval_reports"
@@ -50,9 +48,7 @@ def parse_args(argv=None):
     source.add_argument("--checkpoint", help="Path to a local .pt checkpoint to evaluate.")
     source.add_argument("--task-id", help="ClearML training task ID to download the checkpoint from.")
     parser.add_argument("--split", choices=ACCEPTED_DATA_TYPES, default="validation", help="Which split to evaluate on (default: validation).")
-    parser.add_argument("--responsible", required=True, choices=NAMES, help="Name who is responsible for / triggered the run.")
-    parser.add_argument("--run-type", choices=RUN_TYPES, default="debugging", help="Describe the purpose of the run.")
-    parser.add_argument("--issue-id", default="", help="Pin issue identifier in format 'SGP-XXX'", type=validate_issue_id)
+    add_tracking_args(parser)
     parser.add_argument("--artifact", choices=ARTIFACTS, default=None, help=f"Which checkpoint artifact to download with --task-id (default: {DEFAULT_ARTIFACT}).")
 
     args = parser.parse_args(argv)
