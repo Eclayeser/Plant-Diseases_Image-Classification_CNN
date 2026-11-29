@@ -118,6 +118,11 @@ def plot_and_save_confusion_matrix(
         plot_path: str | Path,
         show: bool = False
     ) -> None:
+    """Save a heatmap of integer counts with true classes on rows and predictions on columns.
+
+    Both axes follow class_names order. Relative plot paths start at the
+    project root. Set show=True to display the figure after saving it.
+    """
     fig = plt.figure(figsize=(20, 17))
 
     seaborn.heatmap(
