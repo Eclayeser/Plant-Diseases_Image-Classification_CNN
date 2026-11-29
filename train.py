@@ -5,6 +5,7 @@ import logging
 from pathlib import Path
 from datetime import datetime
 import uuid
+from dataclasses import dataclass
 
 import torch
 from torch import nn
@@ -140,87 +141,88 @@ def train_one_epoch(model, loader, criterion, optimizer, device):
     return epoch_metrics
 
 
-def save_and_upload_failure_artifacts(
-    task,
-    exc,
-    cfg,
-    model,
-    class_names,
-    history_metrics,
-    checkpoint_path,
-    best_checkpoint_path,
-    best_checkpoint_pending,
-    final_checkpoint_uploaded,
-    best_checkpoint_uploaded,
-):
+@dataclass
+class TrainingRun:
+    """State built up during a training run, so a failure can save and upload what exists so far."""
+    task: object = None
+    cfg: dict | None = None
+    model: nn.Module | None = None
+    class_names: list[str] | None = None
+    history_metrics: dict | None = None
+    checkpoint_path: Path | None = None
+    best_checkpoint_path: Path | None = None
+    best_checkpoint_pending: bool = False
+    final_checkpoint_uploaded: bool = False
+    best_checkpoint_uploaded: bool = False
+
+
+def checkpoint_contents(run):
+    """Return the save_checkpoint arguments, or None if the run failed before they all existed."""
+    contents = {
+        "model": run.model,
+        "cfg": run.cfg,
+        "class_names": run.class_names,
+        "history_metrics": run.history_metrics,
+    }
+    if any(value is None for value in contents.values()):
+        return None
+    return contents
+
+
+def retry_checkpoint_saves(run):
+    """Save the final checkpoint and any pending best checkpoint that a failed run did not save."""
+    contents = checkpoint_contents(run)
+    if contents is None:
+        return
+    retries = (
+        (not run.final_checkpoint_uploaded, run.checkpoint_path,
+         "Could not save the final checkpoint while handling a failed run"),
+        (run.best_checkpoint_pending, run.best_checkpoint_path,
+         "Could not retry saving the pending best checkpoint while handling a failed run"),
+    )
+    for needed, path, error_message in retries:
+        if not needed or path is None:
+            continue
+        try:
+            save_checkpoint(path=path, **contents)
+        except Exception:
+            LOGGER.exception(error_message)
+
+
+def report_saved_checkpoints(run):
+    """Print which checkpoint files exist after a failed run."""
+    for path, label in ((run.checkpoint_path, "Final"), (run.best_checkpoint_path, "Best")):
+        if path is not None and path.is_file():
+            print(f"{label} checkpoint saved to {path}")
+
+
+def upload_remaining_checkpoints(run):
+    """Upload each saved checkpoint that was not uploaded before the run failed."""
+    for path, name, already_uploaded in (
+        (run.checkpoint_path, "final_checkpoint", run.final_checkpoint_uploaded),
+        (run.best_checkpoint_path, "best_checkpoint", run.best_checkpoint_uploaded),
+    ):
+        if path is None or already_uploaded or not path.is_file():
+            continue
+        try:
+            upload_checkpoint(run.task, path, name)
+        except Exception:
+            LOGGER.exception(f"Could not upload the {name} checkpoint while handling a failed run")
+
+
+def save_and_upload_failure_artifacts(run, exc):
     """
     Preserve available checkpoints and mark the ClearML task as failed.
 
     Retries saving the final checkpoint and any pending validation-best checkpoint, logs and uploads saved checkpoint files, then closes the task as failed.
     Does nothing if no ClearML task was created.
     """
-    if task is None:
+    if run.task is None:
         return
-
-    checkpoint_kwargs = None
-    if (
-        cfg is not None
-        and model is not None
-        and class_names is not None
-        and history_metrics is not None
-    ):
-        checkpoint_kwargs = {
-            "model": model,
-            "cfg": cfg,
-            "class_names": class_names,
-            "history_metrics": history_metrics,
-        }
-
-    if (
-        not final_checkpoint_uploaded
-        and checkpoint_path is not None
-        and checkpoint_kwargs is not None
-    ):
-        try:
-            save_checkpoint(path=checkpoint_path, **checkpoint_kwargs)
-        except Exception:
-            LOGGER.exception(
-                "Could not save the final checkpoint while handling a failed run"
-            )
-
-    if (
-        best_checkpoint_pending
-        and best_checkpoint_path is not None
-        and checkpoint_kwargs is not None
-    ):
-        try:
-            save_checkpoint(path=best_checkpoint_path, **checkpoint_kwargs)
-        except Exception:
-            LOGGER.exception(
-                "Could not retry saving the pending best checkpoint while handling a failed run"
-            )
-
-    for path, checkpoint_name in (
-        (checkpoint_path, "Final"),
-        (best_checkpoint_path, "Best"),
-    ):
-        if path is not None and path.is_file():
-            print(f"{checkpoint_name} checkpoint saved to {path}")
-
-    for path, name, already_uploaded in (
-        (checkpoint_path, "final_checkpoint", final_checkpoint_uploaded),
-        (best_checkpoint_path, "best_checkpoint", best_checkpoint_uploaded),
-    ):
-        if path is None or already_uploaded or not path.is_file():
-            continue
-        try:
-            upload_checkpoint(task, path, name)
-        except Exception:
-            LOGGER.exception(
-                f"Could not upload the {name} checkpoint while handling a failed run"
-            )
-
-    close_task(task, failed=True, message=str(exc))
+    retry_checkpoint_saves(run)
+    report_saved_checkpoints(run)
+    upload_remaining_checkpoints(run)
+    close_task(run.task, failed=True, message=str(exc))
 
 
 def apply_training_defaults(cfg: dict) -> None:
@@ -256,78 +258,69 @@ def main(config_path, responsible, run_type, issue_id, checkpoint_interval=DEFAU
     If training fails after task creation, try to save and upload available
     checkpoints and mark the task as failed before re-raising the exception.
     """
-    task = None
-    cfg = None
-    model = None
-    class_names = None
-    history_metrics = None
-    checkpoint_path = None
-    best_checkpoint_path = None
-    best_checkpoint_pending = False
-    final_checkpoint_uploaded = False
-    best_checkpoint_uploaded = False
+    run = TrainingRun()
     try:
-        cfg = load_config(ROOT / config_path)
-        apply_training_defaults(cfg)
+        run.cfg = load_config(ROOT / config_path)
+        apply_training_defaults(run.cfg)
 
         config_name = Path(config_path).stem
         tags = build_tags(
             run_type=run_type,
-            model_type=cfg["model"]["type"],
+            model_type=run.cfg["model"]["type"],
             responsible=responsible,
             task_type="train.py",
             issue_id=issue_id,
             extra=[f"@config-name:{config_name}"]
         )
 
-        task, cfg = initialise_task(
-            config=cfg,
+        run.task, run.cfg = initialise_task(
+            config=run.cfg,
             project_name=PROJECT_NAME,
-            task_name=f"{cfg['model']['type']} - {config_name}",
+            task_name=f"{run.cfg['model']['type']} - {config_name}",
             tags=tags,
         )
         # Use the connected config so edits made to a cloned ClearML task take effect.
-        data, model_settings = cfg["data"], cfg["model"]
-        cfg["train"]["patience"] = parse_patience(cfg["train"]["patience"])
-        cfg["train"]["epochs"] = parse_epochs(cfg["train"]["epochs"])
-        logger = task.get_logger()
+        data, model_settings = run.cfg["data"], run.cfg["model"]
+        run.cfg["train"]["patience"] = parse_patience(run.cfg["train"]["patience"])
+        run.cfg["train"]["epochs"] = parse_epochs(run.cfg["train"]["epochs"])
+        logger = run.task.get_logger()
 
-        torch.manual_seed(cfg["seed"])
+        torch.manual_seed(run.cfg["seed"])
         torch.backends.cudnn.deterministic = True
         torch.backends.cudnn.benchmark = False
-        train_loader, val_loader, _, class_names = get_loaders(
+        train_loader, val_loader, _, run.class_names = get_loaders(
             fraction=data["fraction"],
             image_size=data["image_size"],
             batch_size=data["batch_size"],
-            seed=cfg["seed"],
+            seed=run.cfg["seed"],
             normalize=data["normalize"],
             augment=data["augment"],
             num_workers=data["num_workers"],
         )
 
-        model = build_model(model_settings, data, class_names)
+        run.model = build_model(model_settings, data, run.class_names)
 
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         if device.type == "cuda":
             print(f"Training device: GPU ({torch.cuda.get_device_name(device)})")
         else:
             print("Training device: CPU (CUDA unavailable; falling back to CPU)")
-        model.to(device)
-        optimizer = choose_optimizer(model.parameters(), cfg["train"])
+        run.model.to(device)
+        optimizer = choose_optimizer(run.model.parameters(), run.cfg["train"])
 
         # metrics which are to record per-epoch
-        history_metrics = {
+        run.history_metrics = {
             "losses": {
                 "training": [],
                 "validation": []
             },
             "accuracies": {
                 "training": [],
-                "validation": [] 
+                "validation": []
             },
             "f1s": {
                 "training": [],
-                "validation": [] 
+                "validation": []
             }
         }
 
@@ -335,50 +328,50 @@ def main(config_path, responsible, run_type, issue_id, checkpoint_interval=DEFAU
 
         timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
         run_id = uuid.uuid4().hex[:6]
-        checkpoint_dir = ROOT / cfg["train"]["checkpoint_dir"]
+        checkpoint_dir = ROOT / run.cfg["train"]["checkpoint_dir"]
         checkpoint_dir.mkdir(parents=True, exist_ok=True)
-        checkpoint_path = checkpoint_dir / f"{cfg['model']['type'].lower()}_{timestamp}_{run_id}.pt"
-        best_checkpoint_path = checkpoint_path.with_name(
-            f"{checkpoint_path.stem}_best.pt"
+        run.checkpoint_path = checkpoint_dir / f"{run.cfg['model']['type'].lower()}_{timestamp}_{run_id}.pt"
+        run.best_checkpoint_path = run.checkpoint_path.with_name(
+            f"{run.checkpoint_path.stem}_best.pt"
         )
         best_validation_loss = float("inf")
-        patience = cfg["train"]["patience"]
+        patience = run.cfg["train"]["patience"]
         if patience is not None:
-            early_stopping = EarlyStopping(patience=patience, min_delta=cfg["train"]["min_delta"])
+            early_stopping = EarlyStopping(patience=patience, min_delta=run.cfg["train"]["min_delta"])
         else:
             early_stopping = None
 
-        for epoch in range(cfg["train"]["epochs"]):
-            train_epoch_metrics = train_one_epoch(model, train_loader, criterion, optimizer, device)
+        for epoch in range(run.cfg["train"]["epochs"]):
+            train_epoch_metrics = train_one_epoch(run.model, train_loader, criterion, optimizer, device)
             val_epoch_metrics = calculate_metrics_per_loader(
-                model=model,
+                model=run.model,
                 loader=val_loader,
                 device=device,
-                class_names=class_names,
+                class_names=run.class_names,
                 criterion=criterion,                # triggers loss calculation
                 metrics_list=["accuracy", "f1", "confusion-matrix"]     # + the indicated metrics
             )
-            
-            history_metrics["losses"]["training"].append(train_epoch_metrics["loss"]) 
-            history_metrics["accuracies"]["training"].append(train_epoch_metrics["accuracy"])
-            history_metrics["f1s"]["training"].append(train_epoch_metrics["f1"])
-            history_metrics["losses"]["validation"].append(val_epoch_metrics["loss"])
-            history_metrics["accuracies"]["validation"].append(val_epoch_metrics["accuracy"])
-            history_metrics["f1s"]["validation"].append(val_epoch_metrics["f1"])
+
+            run.history_metrics["losses"]["training"].append(train_epoch_metrics["loss"])
+            run.history_metrics["accuracies"]["training"].append(train_epoch_metrics["accuracy"])
+            run.history_metrics["f1s"]["training"].append(train_epoch_metrics["f1"])
+            run.history_metrics["losses"]["validation"].append(val_epoch_metrics["loss"])
+            run.history_metrics["accuracies"]["validation"].append(val_epoch_metrics["accuracy"])
+            run.history_metrics["f1s"]["validation"].append(val_epoch_metrics["f1"])
 
             # Any new low earns a checkpoint. Only a drop greater than min_delta resets early-stopping patience.
             best_checkpoint_improved = val_epoch_metrics["loss"] < best_validation_loss
             if best_checkpoint_improved:
                 best_validation_loss = val_epoch_metrics["loss"]
-                best_checkpoint_pending = True
+                run.best_checkpoint_pending = True
                 save_checkpoint(
-                    path=best_checkpoint_path,
-                    model=model,
-                    cfg=cfg,
-                    class_names=class_names,
-                    history_metrics=history_metrics,
+                    path=run.best_checkpoint_path,
+                    model=run.model,
+                    cfg=run.cfg,
+                    class_names=run.class_names,
+                    history_metrics=run.history_metrics,
                 )
-                best_checkpoint_pending = False
+                run.best_checkpoint_pending = False
 
             log_epoch_metrics(
                 logger=logger,
@@ -388,30 +381,30 @@ def main(config_path, responsible, run_type, issue_id, checkpoint_interval=DEFAU
                     name: value
                     for name, value in val_epoch_metrics.items()
                     if name != "confusion-matrix"
-                }, 
+                },
             )
             log_confusion_matrix(
                 logger=logger,
                 epoch=epoch + 1,
                 matrix=val_epoch_metrics["confusion-matrix"],
-                class_names=class_names,
+                class_names=run.class_names,
             )
 
             if (epoch + 1) % checkpoint_interval == 0:
-                epoch_checkpoint_path = checkpoint_path.with_name(
-                    f"{checkpoint_path.stem}_epoch_{epoch + 1}.pt"
+                epoch_checkpoint_path = run.checkpoint_path.with_name(
+                    f"{run.checkpoint_path.stem}_epoch_{epoch + 1}.pt"
                 )
                 save_checkpoint(
                     path=epoch_checkpoint_path,
-                    model=model,
-                    cfg=cfg,
-                    class_names=class_names,
-                    history_metrics=history_metrics,
+                    model=run.model,
+                    cfg=run.cfg,
+                    class_names=run.class_names,
+                    history_metrics=run.history_metrics,
                 )
                 print(f"Saved checkpoint to {epoch_checkpoint_path}")
                 try:
                     upload_checkpoint(
-                        task,
+                        run.task,
                         epoch_checkpoint_path,
                         f"checkpoint_epoch_{epoch + 1}",
                     )
@@ -428,39 +421,27 @@ def main(config_path, responsible, run_type, issue_id, checkpoint_interval=DEFAU
                     f"train loss {train_epoch_metrics['loss']:.3f}, train acc {train_epoch_metrics['accuracy']:.3f}, train f1 {train_epoch_metrics['f1']:.3f} | "
                     f"val loss {val_epoch_metrics['loss']:.3f}, val acc {val_epoch_metrics['accuracy']:.3f}, val f1 {val_epoch_metrics['f1']:.3f}"
                 )
-            
+
             if early_stopping is not None and early_stopping.step(val_epoch_metrics["loss"]):
                 print(f"Stopped early after epoch {epoch + 1}: no improvement for {patience} epochs")
                 logger.report_single_value("stopped_epoch", epoch + 1)
                 break
 
         save_checkpoint(
-            path=checkpoint_path,
-            model=model,
-            cfg=cfg,
-            class_names=class_names,
-            history_metrics=history_metrics,
+            path=run.checkpoint_path,
+            model=run.model,
+            cfg=run.cfg,
+            class_names=run.class_names,
+            history_metrics=run.history_metrics,
         )
-        print(f"Saved checkpoint to {checkpoint_path}")
-        upload_checkpoint(task, checkpoint_path, "final_checkpoint")
-        final_checkpoint_uploaded = True
-        upload_checkpoint(task, best_checkpoint_path, "best_checkpoint")
-        best_checkpoint_uploaded = True
-        close_task(task)
+        print(f"Saved checkpoint to {run.checkpoint_path}")
+        upload_checkpoint(run.task, run.checkpoint_path, "final_checkpoint")
+        run.final_checkpoint_uploaded = True
+        upload_checkpoint(run.task, run.best_checkpoint_path, "best_checkpoint")
+        run.best_checkpoint_uploaded = True
+        close_task(run.task)
     except BaseException as exc:
-        save_and_upload_failure_artifacts(
-            task=task,
-            exc=exc,
-            cfg=cfg,
-            model=model,
-            class_names=class_names,
-            history_metrics=history_metrics,
-            checkpoint_path=checkpoint_path,
-            best_checkpoint_path=best_checkpoint_path,
-            best_checkpoint_pending=best_checkpoint_pending,
-            final_checkpoint_uploaded=final_checkpoint_uploaded,
-            best_checkpoint_uploaded=best_checkpoint_uploaded,
-        )
+        save_and_upload_failure_artifacts(run, exc)
         raise
 
 if __name__ == "__main__":
