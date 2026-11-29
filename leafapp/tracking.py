@@ -336,12 +336,36 @@ def upload_onnx_model_to_clearml(
     return model.id
 
 
+def upload_dataset_to_clearml(folder: Path, name: str, tags: list[str], description: str) -> str:
+    """Upload a folder as a finalised ClearML Dataset and return its ID."""
+    from clearml import Dataset
+
+    dataset = Dataset.create(
+        dataset_name=name,
+        dataset_project=PROJECT_NAME,
+        dataset_tags=tags,
+        description=description,
+    )
+    dataset.add_files(path=folder)  # keeps the <class name>/<n>.jpg layout
+    dataset.upload()
+    dataset.finalize()
+    return dataset.id
+
+
 def download_onnx_model_from_clearml(model_id: str) -> Path:
     """Download a published ClearML model package and return the folder it was extracted to."""
     from clearml import Model
 
     model = Model(model_id=model_id)
     return Path(model.get_weights_package(return_path=True, raise_on_error=True))
+
+
+def download_dataset_from_clearml(dataset_id: str) -> Path:
+    """Download a finalised ClearML Dataset and return the cached folder it was saved to."""
+    from clearml import Dataset
+
+    dataset = Dataset.get(dataset_id=dataset_id, only_completed=True)
+    return Path(dataset.get_local_copy(raise_on_error=True))
 
 
 def to_plain_config(value):

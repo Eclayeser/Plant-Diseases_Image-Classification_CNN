@@ -552,6 +552,20 @@ Approximate share of AI-generated code: 60%.
 - I ran the experiments; Claude read the results from the checkpoints and drafted the write-up and PR description, which I reviewed and edited.
 - Approximate share of AI-generated code: 0% (configs); approximate share of AI-generated text: 60% (write-up).
 
+## scripts/save_example_images.py, scripts/upload_class_examples.py, scripts/fetch_class_examples_from_clearml.py (SGP-72, Mark Tarnavskyi)
+- Claude suggested the approach and sketched functions; I implemented them and ran all checks.
+- Approximate share of AI-generated code: 30%
+
+## tests/test_app.py (SGP-72, Mark Tarnavskyi)
+- I identified which tests were needed and wrote the test code with Claude's help using a fill-in-the-blank approach.
+- I ran all the tests locally and checked that they pass.
+- Approximate share of AI-generated code: 40%
+
+## tests/test_scripts/test_fetch_class_examples_from_clearml.py  (SGP-72, Mark Tarnavskyi)
+- Tool: Claude Code (Anthropic).
+- Claude helped me with this unit tests. I ran the checks and confirmed not broken.
+- Approximate share of AI-generated code: 100%
+
 ## tests/\*, leafapp/eval_plots.py, pyproject.toml (SGP-94, Mark Tarnavskyi)
 
 - Tool: Claude Code (Anthropic).
@@ -568,3 +582,9 @@ Approximate share of AI-generated code: 60%.
 
 - Claude helped plan the structure and drafted the text from our results and the lecture material. I decided the final thresholds and what to include, and reviewed the text over several rounds of revisions.
 - Approximate share of AI-generated text: 70%
+
+## leafapp/corruptions.py, leafapp/eval_plots.py, scripts/evaluate_robustness.py, scripts/save_corruption_examples.py, tests, documents/experiments/SGP-74 (SGP-74, Mario Cavicchioli)
+- Claude helped me deciding the robustness design (corruptions applied before normalisation, three severities, a reusable transform in `leafapp/` plus a script) and gave the code skeletons; I filled in the gaps and reviewed when necessary, and suggested the corruption example grid.
+- Tests: written by Claude, reviewed and run by me; I found and fixed the blur test's image size after it failed.
+- I ran the test-set and robustness evaluations; Claude read the reports and CSVs and drafted the write-up, which I reviewed and edited.
+- Approximate share of AI-generated code: 65%; approximate share of AI-generated text: 60% (write-up).

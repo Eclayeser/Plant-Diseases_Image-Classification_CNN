@@ -24,10 +24,10 @@ The table below gives the validation results of the three models, which were the
 
 | ID | Requirement | Success criterion | How it is checked | Result |
 |---|---|---|---|---|
-| F1 | The model identifies the class of a leaf photo among 39 classes. | Top-1 accuracy on the test set is at least 95%. | Test-set evaluation | |
-| F2 | Performance on unseen photos matches the validation performance on which our design decisions were based. | Top-1 accuracy on the test set is at most 1.5 percentage points below the validation accuracy of the same model. | Test-set evaluation compared with the validation results | |
-| F3 | The app shows the five most probable classes with their probabilities. | The correct class is among the five for at least 99% of test photos. | Top-5 accuracy in the test-set evaluation; `test_predict_returns_top_5_html` | |
-| F4 | The app tells the user when a photo contains no leaf. | At least 90% of test photos without a leaf are recognised as such, in which case the app shows "No leaf found". | Recall of `Background_without_leaves` in the test-set evaluation; `test_predict_warns_when_no_leaf_found` | |
+| F1 | The model identifies the class of a leaf photo among 39 classes. | Top-1 accuracy on the test set is at least 95%. | Test-set evaluation | Met: 97.31% / 96.73% / 98.82% |
+| F2 | Performance on unseen photos matches the validation performance on which our design decisions were based. | Top-1 accuracy on the test set is at most 1.5 percentage points below the validation accuracy of the same model. | Test-set evaluation compared with the validation results | Met: +0.09 / −0.01 / −0.27 points (test − validation) |
+| F3 | The app shows the five most probable classes with their probabilities. | The correct class is among the five for at least 99% of test photos. | Top-5 accuracy in the test-set evaluation; `test_predict_returns_top_5_html` | Met: 99.88% / 99.88% / 99.98% |
+| F4 | The app tells the user when a photo contains no leaf. | At least 90% of test photos without a leaf are recognised as such, in which case the app shows "No leaf found". | Recall of `Background_without_leaves` in the test-set evaluation; `test_predict_warns_when_no_leaf_found` | Met: 94% / 97% / 99% |
 | F5 | The deployed model is the model that was evaluated. | The app applies the same preprocessing as the evaluation, and the exported ONNX model reproduces the PyTorch outputs within 1e-4. | `test_preprocess_image_matches_eval_transform`; parity check in `scripts/export_onnx.py`; `deploy-check` workflow | |
 | F6 | The app is publicly accessible. | The app is reachable at a public URL without a login, and `deploy-check` passes on `main`. | `deploy-check` on every push; URL in the README | |
 | F7 | The app supports example images and batch prediction. | Selecting a gallery example returns a prediction, and a batch of up to 20 photos returns one result per photo. | `test_predict_works_on_example_images`; `test_predict_batch_returns_one_row_per_image` | |
@@ -36,8 +36,8 @@ The table below gives the validation results of the three models, which were the
 
 | ID | Quality | Requirement | Success criterion | How it is checked | Result |
 |---|---|---|---|---|---|
-| N1 | Fairness | Rare classes are recognised as reliably as common ones. | Macro-averaged recall is at least 90%, and every class with a test recall below 90% is named in the model card. | Per-class results of the test-set evaluation | |
-| N2 | Safety | A "healthy" answer can be relied on. | The mean precision of the 12 healthy classes is at least 90%. | Per-class results of the test-set evaluation | |
+| N1 | Fairness | Rare classes are recognised as reliably as common ones. | Macro-averaged recall is at least 90%, and every class with a test recall below 90% is named in the model card. | Per-class results of the test-set evaluation | Macro recall met: 96.4% / 95.1% / 98.5%. Classes below 90% are listed in the SGP-74 write-up; naming them in the model card is pending |
+| N2 | Safety | A "healthy" answer can be relied on. | The mean precision of the 12 healthy classes is at least 90%. | Per-class results of the test-set evaluation | Met: 98.9% / 97.5% / 98.3% |
 | N3 | Robustness | Input that cannot be processed is rejected with a clear message while the app keeps running. | This holds for an unreadable file, a file above 10 MB, an image above 13 megapixels and a batch of more than 20 files. | Invalid-input tests in `tests/test_app.py`, such as `test_unreadable_file_shows_a_clear_error` and `test_both_tabs_reject_too_large_images` | |
 | N4 | Efficiency | Predictions are returned quickly within the 512 MB of memory of Render's free instance. | A prediction appears within 10 seconds of submitting a phone photo once the service is awake, and the app does not restart for the largest accepted image or a full batch. | Manual session on the deployed app: 10 timed predictions, reporting the median and the maximum | |
 | N5 | Privacy | Uploaded photos are not retained. | No upload remains on the server for more than 20 minutes, and flagging and usage analytics are disabled. | `delete_cache` set to `(600, 600)` in `app/app.py`; `render.yaml`; `test_build_ui_deletes_old_uploads` | |
@@ -70,7 +70,7 @@ Meeting these criteria shows that the models perform well on photos like those i
 
 ## Results
 
-The Result columns will be completed after the test-set evaluation with the measured value, whether the criterion was met, and a link to the corresponding ClearML task. A criterion that is missed will remain in the table as missed, together with its most likely cause.
+The model criteria were checked in the test-set evaluation (SGP-74). Values in the Result column are given in the order Wider+Deeper CNN / Wider CNN / ResNet18, from the evaluation tasks [Wider+Deeper](https://app.clear.ml/projects/93fd565121f041b38b7914098b4df984/tasks/fd3b5af3708c494eac3fb6bdb0b6ebf6/output/log), [Wider](https://app.clear.ml/projects/93fd565121f041b38b7914098b4df984/tasks/72b0cd0cb1a14063b55c334a7d5dab6d/output/log) and [ResNet18](https://app.clear.ml/projects/93fd565121f041b38b7914098b4df984/tasks/1fd72f49597243e9aa2413a4baea5b0e/output/log). All three models meet every model criterion. F4 and N2 are computed from the per-class table of the evaluation report, which is rounded to 2 decimal places. Details, per-class results and the robustness evaluation are in [`documents/experiments/SGP-74/sgp74_test_set_evaluation.md`](experiments/SGP-74/sgp74_test_set_evaluation.md).
 
 ## References
 
