@@ -25,11 +25,9 @@ from leafapp.tracking import (
     log_epoch_metrics,
     log_confusion_matrix,
     upload_checkpoint,
-    RUN_TYPES,
-    NAMES,
-    validate_issue_id,
     build_tags,
     PROJECT_NAME,
+    add_tracking_args,
 )
 
 
@@ -45,9 +43,7 @@ def parse_args(argv=None):
 
     parser = argparse.ArgumentParser(description="Train a CNN model and save a checkpoint.")
     parser.add_argument("--config", default="configs/prototype.yaml", help="Path to the YAML config file for this run.")
-    parser.add_argument("--responsible", required=True, choices=NAMES, help="Name who is responsible for / triggered the run.")
-    parser.add_argument("--run-type", choices=RUN_TYPES, default="debugging", help="Describe the purpose of the run.")
-    parser.add_argument("--issue-id", default="", help="Pin issue identifier in format 'SGP-XXX'", type=validate_issue_id)
+    add_tracking_args(parser)
     parser.add_argument(
         "--save-interval",
         default=DEFAULT_CHECKPOINT_INTERVAL,

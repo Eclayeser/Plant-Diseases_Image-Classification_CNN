@@ -582,3 +582,7 @@ Approximate share of AI-generated code: 60%.
 - Tests: written by Claude, reviewed and run by me; I found and fixed the blur test's image size after it failed.
 - I ran the test-set and robustness evaluations; Claude read the reports and CSVs and drafted the write-up, which I reviewed and edited.
 - Approximate share of AI-generated code: 65%; approximate share of AI-generated text: 60% (write-up).
+
+## leafapp/tracking.py, train.py, evaluate.py, scripts/export_onnx.py, scripts/evaluate_robustness.py, tests (SGP-96, Mario Cavicchioli)
+- I noticed `--responsible`, `--run-type` and `--issue-id` were repeated across the entry points and suggested a shared helper. Claude helped me understand how the helper function should work and gave a snapshot of how it should look like, so I wrote it and updated all other relevant files.
+- Approximate share of AI-generated code: 30%.
