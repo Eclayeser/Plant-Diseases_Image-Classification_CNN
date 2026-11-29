@@ -95,6 +95,10 @@ def predict_batch(classifier, files):
 
     return rows
 
+def single_flag_visibility(prediction):
+    """Show the flag button only when a prediction exists."""
+    return gr.update(visible=bool(prediction))
+
 def flag_single_prediction(prediction, flagger):
     """Report the current single-image prediction."""
     flagger.flag(
@@ -150,7 +154,15 @@ def build_ui(classifier):
     with demo:
         clear_button.click(lambda: gr.update(samples=[], visible=False), outputs=examples_dataset)
 
-        flag_button = gr.Button("Flag incorrect prediction")
+        flag_button = gr.Button("Flag incorrect prediction", visible=False)
+        demo.output_components[0].change(
+            fn=single_flag_visibility,
+            inputs=demo.output_components[0],
+            outputs=flag_button,
+            queue=False,
+            api_visibility="private",
+        )
+        
         flag_button.click(
             fn=lambda prediction: flag_single_prediction(prediction, flagger),
             inputs=demo.output_components[0],

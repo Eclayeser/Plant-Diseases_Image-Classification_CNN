@@ -496,3 +496,9 @@ def test_flag_single_prediction():
         [prediction],
         flag_option="Incorrect prediction",
     )
+
+@pytest.mark.parametrize("prediction, visible", [(None, False), ("", False), ("Tomato - healthy: 95.0%", True)])
+
+def test_single_flag_visibility(prediction, visible):
+    from app.app import single_flag_visibility
+    assert single_flag_visibility(prediction)["visible"] == visible
