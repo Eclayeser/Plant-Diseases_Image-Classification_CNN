@@ -113,7 +113,7 @@ def build_ui(classifier):
         examples_for_predicted_folder = EXAMPLES_FOR_PREDICTED_DIR / top_class
         example_pictures = [[str(path)] for path in sorted(examples_for_predicted_folder.glob("*.jpg"))]
         
-        return chart, gr.update(samples=example_pictures, visible=True, label=f"Examples of {format_class_name(top_class)}")
+        return chart, gr.update(samples=example_pictures, visible=bool(example_pictures), label=f"Examples of {format_class_name(top_class)}")
 
     examples_dataset = gr.Dataset(
         components=["image"],
