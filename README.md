@@ -216,11 +216,13 @@ Live at: *(URL added once the Render service is created)*
    python -m scripts.export_onnx --task-id <training task ID> --out deployment/model/local-preview
    ```
 
-2. Test the exported model locally using the single-image interface:
+2. Test the exported model locally:
 
    ```bash
-   python -c 'from pathlib import Path; from app.app import build_ui, APP_CSS; from leafapp.predict import LeafClassifier; build_ui(LeafClassifier.from_dir(Path("deployment/model/local-preview"))).launch(css=APP_CSS, server_port=8080)'
+   python -m app.app --model-dir deployment/model/local-preview
    ```
+
+   This previews the exported model without modifying the deployed model registry.
 
 3. Upload the model to ClearML:
 
