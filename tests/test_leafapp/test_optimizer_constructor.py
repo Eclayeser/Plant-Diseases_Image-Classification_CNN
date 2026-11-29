@@ -1,4 +1,5 @@
-# Checks that the optimiser is built from the config correctly.
+"""Check optimiser selection and settings."""
+
 import pytest
 import torch
 from torch import nn

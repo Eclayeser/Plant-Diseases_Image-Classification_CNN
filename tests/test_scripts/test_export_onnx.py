@@ -1,3 +1,5 @@
+"""Check how the ONNX export handles input normalisation."""
+
 import pytest
 import torch
 from torch import nn

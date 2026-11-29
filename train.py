@@ -1,4 +1,5 @@
-# Runs model training and validation, records results and saves checkpoints.
+"""Train a classifier, log validation metrics and save checkpoints."""
+
 import argparse
 import logging
 from pathlib import Path
@@ -25,11 +26,9 @@ from leafapp.tracking import (
     log_epoch_metrics,
     log_confusion_matrix,
     upload_checkpoint,
-    RUN_TYPES,
-    NAMES,
-    validate_issue_id,
     build_tags,
     PROJECT_NAME,
+    add_tracking_args,
 )
 
 
@@ -45,9 +44,7 @@ def parse_args(argv=None):
 
     parser = argparse.ArgumentParser(description="Train a CNN model and save a checkpoint.")
     parser.add_argument("--config", default="configs/prototype.yaml", help="Path to the YAML config file for this run.")
-    parser.add_argument("--responsible", required=True, choices=NAMES, help="Name who is responsible for / triggered the run.")
-    parser.add_argument("--run-type", choices=RUN_TYPES, default="debugging", help="Describe the purpose of the run.")
-    parser.add_argument("--issue-id", default="", help="Pin issue identifier in format 'SGP-XXX'", type=validate_issue_id)
+    add_tracking_args(parser)
     parser.add_argument(
         "--save-interval",
         default=DEFAULT_CHECKPOINT_INTERVAL,
@@ -252,11 +249,12 @@ def apply_training_defaults(cfg: dict) -> None:
 
 def main(config_path, responsible, run_type, issue_id, checkpoint_interval=DEFAULT_CHECKPOINT_INTERVAL):
     """
-    Train a model using the config at config_path and save a checkpoint.
+    Create a ClearML task and train a model using the config at config_path.
 
-    Prints train/val loss, accuracy and f1 each epoch and records them as
-    history, then saves the model, config, class names and history to a
-    uniquely named file (timestamp + short id) in checkpoint_dir.
+    Log training and validation metrics each epoch. Save the best, periodic
+    and final checkpoints in checkpoint_dir and upload them to ClearML.
+    If training fails after task creation, try to save and upload available
+    checkpoints and mark the task as failed before re-raising the exception.
     """
     task = None
     cfg = None
@@ -368,6 +366,7 @@ def main(config_path, responsible, run_type, issue_id, checkpoint_interval=DEFAU
             history_metrics["accuracies"]["validation"].append(val_epoch_metrics["accuracy"])
             history_metrics["f1s"]["validation"].append(val_epoch_metrics["f1"])
 
+            # Any new low earns a checkpoint. Only a drop greater than min_delta resets early-stopping patience.
             best_checkpoint_improved = val_epoch_metrics["loss"] < best_validation_loss
             if best_checkpoint_improved:
                 best_validation_loss = val_epoch_metrics["loss"]

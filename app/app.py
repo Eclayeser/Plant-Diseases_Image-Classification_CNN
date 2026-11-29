@@ -1,3 +1,5 @@
+"""Build and launch the Gradio interface for single and batch leaf predictions."""
+
 import os
 from pathlib import Path
 import gradio as gr
@@ -13,6 +15,7 @@ Image.MAX_IMAGE_PIXELS = 6_500_000  # Pillow errors at 2x this: 13M pixels
 COLORS = ["#2e7d32", "#1565c0", "#ef8f00", "#d84315", "#6a1b9a"]  # one colour per rank
 APP_DIR = Path(__file__).parent
 GALLERY_DIR = APP_DIR / "gallery"
+EXAMPLES_FOR_PREDICTED_DIR = APP_DIR / "class_examples"
 ABOUT_MODELS = (APP_DIR / "about_models.md").read_text(encoding="utf-8")
 APP_CSS = (APP_DIR / "style.css").read_text(encoding="utf-8")
 NO_LEAF_CLASS = "Background_without_leaves"
@@ -117,25 +120,35 @@ def build_model_selector(model_names, default_model=None):
     return selector
 
 def format_predictions(predictions):
-    """Render the prediction chart and the existing no-leaf warning."""
+    """Render predictions and example images of the top class."""
     names = [display_name(name) for name, _ in predictions]
     percents = [round(probability * 100, 1) for _, probability in predictions]
     chart = prediction_chart_html(names, percents)
-    if predictions and predictions[0][0] == NO_LEAF_CLASS:
-        return NO_LEAF_MESSAGE + chart
-    return chart
 
+    top_class = predictions[0][0]
+    if top_class == NO_LEAF_CLASS:
+        return NO_LEAF_MESSAGE + chart, gr.update(samples=[], visible=False)
+
+    folder = EXAMPLES_FOR_PREDICTED_DIR / top_class
+    pictures = [[str(path)] for path in sorted(folder.glob("*.jpg"))]
+
+    return chart, gr.update(
+        samples=pictures,
+        visible=bool(pictures),
+        label=f"Examples of {format_class_name(top_class)}",
+    )
 
 def build_ui(classifier, model_names=None, default_model=None):
     """Build the single-image tab, optionally with model selection."""
+
     def predict_single(image):
         if image is None:
-            return None
+            return None, gr.update(samples=[], visible=False)
         return format_predictions(classifier.top_k(image, k=5))
 
     def predict_selected(image, model_name):
         if image is None:
-            return None
+            return None, gr.update(samples=[], visible=False)
         return format_predictions(classifier.top_k(model_name, image, k=5))
 
     image_input = LeafImage(type="pil", label="Upload a leaf image")
@@ -150,15 +163,34 @@ def build_ui(classifier, model_names=None, default_model=None):
         predict_fn = predict_selected
         examples = [[str(path), selector.value] for path in gallery]
 
-    return gr.Interface(
+    examples_dataset = gr.Dataset(
+        components=["image"],
+        samples=[],
+        label="Examples of the top prediction",
+        visible=False,
+        elem_id="class-examples",
+        render=False,
+    )
+
+    demo = gr.Interface(
         fn=predict_fn,
         inputs=inputs,
-        outputs=gr.HTML(label="Top 5 Predictions"),
+        outputs=[gr.HTML(label="Top 5 Predictions"), examples_dataset],
         description=f"Upload a plant leaf image to identify its disease, or pick one from the gallery below. {DISCLAIMER}",
         examples=examples,
         api_name="predict",
         **SHARED_SETTINGS,
     )
+
+    # The built-in Clear only resets the Dataset's selected index, so also hide the examples
+    clear_button = next(
+        b for b in demo.blocks.values()
+        if isinstance(b, gr.ClearButton))
+
+    with demo:
+        clear_button.click(lambda: gr.update(samples=[], visible=False), outputs=examples_dataset)
+
+    return demo
 
 
 def build_batch_ui(classifier, model_names=None, default_model=None):

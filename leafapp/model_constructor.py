@@ -1,3 +1,5 @@
+"""Build a classifier from an experiment configuration."""
+
 from typing import Any
 
 from leafapp.models.cnn import BasicCNN, DEFAULT_DROPOUT_P, DEFAULT_POOLING
@@ -5,6 +7,13 @@ from leafapp.models.resnet import build_resnet18
 from leafapp.models.regularised_cnn import RegularisedCNN
 
 def build_model(model_settings: dict[str, Any], data_specs: dict[str, Any], class_names: list[str], pretrained: bool = True):
+    """Return a PyTorch classifier with one output per entry in class_names.
+
+    model_settings selects the architecture and its options. The custom CNNs
+    use the image size from data_specs. Only ResNet18 uses pretrained=True,
+    which may download ImageNet weights. A missing or unknown model type
+    raises ValueError.
+    """
     model_type = model_settings.get("type")
     if model_type is None:
         raise ValueError("Failed to construct a model. Config file should contain model type.")

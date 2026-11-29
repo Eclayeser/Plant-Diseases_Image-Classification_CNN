@@ -18,11 +18,11 @@ All three models use the same settings agreed in #main-discussions, so only the 
 
 The checkpoints are not committed to the repository. They are stored as artifacts (`final_checkpoint` and `best_checkpoint`) in each ClearML task.
 
-![Validation accuracy](SGP-40/accuracy_validation.png)
+![Validation accuracy](accuracy_validation.png)
 
-![Validation loss](SGP-40/loss_validation.png)
+![Validation loss](loss_validation.png)
 
-![Validation F1](SGP-40/f1_validation.png)
+![Validation F1](f1_validation.png)
 
 ## Observations
 

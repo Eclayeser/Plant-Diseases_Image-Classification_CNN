@@ -1,3 +1,5 @@
+"""Download the pinned ONNX models and their metadata for deployment."""
+
 import shutil
 
 from leafapp.config import (
