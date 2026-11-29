@@ -1,4 +1,5 @@
-# Evaluates a selected model and produces performance metrics and error analysis.
+"""Evaluate a saved checkpoint and report metrics and classification errors."""
+
 import argparse
 import torch
 from torch import nn

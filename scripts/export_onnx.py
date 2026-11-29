@@ -1,3 +1,5 @@
+"""Export a training checkpoint to ONNX and optionally publish it to ClearML."""
+
 import argparse
 import json
 from pathlib import Path

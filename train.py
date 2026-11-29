@@ -1,4 +1,5 @@
-# Runs model training and validation, records results and saves checkpoints.
+"""Train a classifier, log validation metrics and save checkpoints."""
+
 import argparse
 import logging
 from pathlib import Path
