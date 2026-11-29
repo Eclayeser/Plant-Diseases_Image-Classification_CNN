@@ -105,4 +105,3 @@ class ModelManager:
                 self._active_model_name = model_name
 
             return self._active_classifier.top_k(image, k=k)
-        
