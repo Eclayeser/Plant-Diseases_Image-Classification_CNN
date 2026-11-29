@@ -24,6 +24,11 @@ def _save_figure(fig: Figure, plot_path: str | Path, show: bool) -> None:
 
 
 def prepare_image_for_plotting(image, mean=None, std=None) -> torch.Tensor:
+    """Convert a channels-first image tensor to (height, width, channels) for display.
+
+    Pass both per-channel mean and std to undo normalisation, or omit both.
+    The returned tensor is clipped to the range [0, 1].
+    """
     picture = image.permute(1, 2, 0)
     if mean is not None:
         picture = picture * torch.tensor(std) + torch.tensor(mean)
