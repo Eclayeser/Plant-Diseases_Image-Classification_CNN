@@ -1,4 +1,5 @@
-# Saves and loads model weights together with the information needed to use them.
+"""Save and restore model weights, training settings and metric history."""
+
 from pathlib import Path
 import torch
 from leafapp.model_constructor import build_model

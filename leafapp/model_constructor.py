@@ -1,3 +1,5 @@
+"""Build a classifier from an experiment configuration."""
+
 from typing import Any
 
 from leafapp.models.cnn import BasicCNN, DEFAULT_DROPOUT_P, DEFAULT_POOLING

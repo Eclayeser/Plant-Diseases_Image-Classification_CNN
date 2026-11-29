@@ -1,3 +1,5 @@
+"""Build a PyTorch optimiser from training settings."""
+
 import torch
 
 OPTIMIZERS = {
