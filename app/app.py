@@ -161,7 +161,7 @@ def build_ui(classifier, model_names=None, default_model=None):
         selector = build_model_selector(model_names, default_model)
         inputs = [image_input, selector]
         predict_fn = predict_selected
-        examples = [[str(path), selector.value] for path in gallery]
+        examples = [[str(path)] for path in gallery]
 
     examples_dataset = gr.Dataset(
         components=["image"],
@@ -178,6 +178,7 @@ def build_ui(classifier, model_names=None, default_model=None):
         outputs=[gr.HTML(label="Top 5 Predictions"), examples_dataset],
         description=f"Upload a plant leaf image to identify its disease, or pick one from the gallery below. {DISCLAIMER}",
         examples=examples,
+        cache_examples=False,
         api_name="predict",
         **SHARED_SETTINGS,
     )
