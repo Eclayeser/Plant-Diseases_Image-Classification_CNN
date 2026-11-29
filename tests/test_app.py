@@ -58,7 +58,7 @@ def test_predict_returns_top_5_html():
     demo = build_ui(classifier)
     image = Image.new("RGB", (300, 200), color="green")
 
-    html, _ = demo.fn(image)
+    html, _, _ = demo.fn(image)
 
     assert classifier.calls == [(image, 5)]
 
@@ -74,7 +74,7 @@ def test_predict_without_image():
     classifier = FakeClassifier(PREDICTIONS)
     demo = build_ui(classifier)
 
-    html, examples = demo.fn(None)
+    html, examples, prediction_text = demo.fn(None)
 
     assert html is None
     assert examples["visible"] is False
@@ -212,23 +212,29 @@ def test_multi_model_interfaces(tmp_path, monkeypatch):
         assert selector.postprocess(None) == "Model 1"
         assert selector.postprocess("Model 3") == "Model 3"
 
-    html, examples = single.fn(None, "Model 1")
+    html, examples, prediction_text = single.fn(None, "Model 1")
     assert html is None
     assert examples["visible"] is False
     assert examples["samples"] == []
-    assert batch.fn([], "Model 1") == []
+    assert prediction_text is None
+    assert batch.fn([], "Model 1") == ([], None)
     assert loaded == []
 
     image = Image.new("RGB", (32, 32), "green")
 
-    assert "Tomato - model-1" in single.fn(image, "Model 2")[0]
+    chart, _, report = single.fn(image, "Model 2")
+    assert "Tomato - model-1" in chart
+    assert "Tomato - model-1" in report
+    assert report.startswith("Model: Model 2 | ")
     assert "Tomato - model-0" in single.fn(image, "Model 1")[0]
 
     path = save_leaf_image(tmp_path, "leaf.jpg")
 
-    assert batch.fn([str(path)], "Model 3") == [
+    rows, model = batch.fn([str(path)], "Model 3")
+    assert rows == [
         ["leaf.jpg", "Tomato - model-2", "100.0%"]
     ]
+    assert model == "Model 3"
 
     assert loaded == [
         model_root / "model-1",
@@ -280,7 +286,7 @@ def test_predict_works_on_example_images():
 
     for path in images:
         image = Image.open(path)
-        result, _ = demo.fn(image)
+        result, _, _ = demo.fn(image)
         image.close()
 
         assert "Top 5 Predictions" in result, f"{path.name} should give a prediction chart"
@@ -308,7 +314,7 @@ def test_predict_warns_when_no_leaf_found():
     demo = build_ui(FakeClassifier(predictions))
     image = Image.new("RGB", (300, 200), color="green")
 
-    html, _ = demo.fn(image)
+    html, _, _ = demo.fn(image)
 
     assert "No leaf found" in html
 
@@ -318,7 +324,7 @@ def test_predict_has_no_warning_for_a_leaf():
     demo = build_ui(FakeClassifier(PREDICTIONS))
     image = Image.new("RGB", (300, 200), color="green")
 
-    html, _ = demo.fn(image)
+    html, _, _ = demo.fn(image)
 
     assert "No leaf found" not in html
 
@@ -332,7 +338,7 @@ def test_predict_warns_when_confidence_is_low():
     """A leaf prediction below the threshold gets a "Not sure" message above the chart."""
     demo = build_ui(FakeClassifier(low_confidence_predictions()))
 
-    html, _ = demo.fn(Image.new("RGB", (300, 200), color="green"))
+    html, _, _ = demo.fn(Image.new("RGB", (300, 200), color="green"))
 
     assert html.startswith(LOW_CONFIDENCE_MESSAGE)
     assert "Top 5 Predictions" in html
@@ -343,7 +349,7 @@ def test_predict_has_no_low_confidence_warning_at_or_above_threshold(probability
     """A prediction at or above the threshold shows the chart without the message."""
     demo = build_ui(FakeClassifier(low_confidence_predictions(probability=probability)))
 
-    html, _ = demo.fn(Image.new("RGB", (300, 200), color="green"))
+    html, _, _ = demo.fn(Image.new("RGB", (300, 200), color="green"))
 
     assert LOW_CONFIDENCE_MESSAGE not in html
 
@@ -352,7 +358,7 @@ def test_predict_no_leaf_message_takes_priority_over_low_confidence():
     """A low-confidence background prediction shows only the "No leaf found" message."""
     demo = build_ui(FakeClassifier(low_confidence_predictions(top_class="Background_without_leaves")))
 
-    html, _ = demo.fn(Image.new("RGB", (300, 200), color="green"))
+    html, _, _ = demo.fn(Image.new("RGB", (300, 200), color="green"))
 
     assert "No leaf found" in html
     assert LOW_CONFIDENCE_MESSAGE not in html
@@ -366,7 +372,7 @@ def test_predict_shows_examples_of_top_class(tmp_path, monkeypatch):
     monkeypatch.setattr("app.app.EXAMPLES_FOR_PREDICTED_DIR", tmp_path)
     demo = build_ui(FakeClassifier(PREDICTIONS))
 
-    _, examples = demo.fn(Image.new("RGB", (300, 200), color="green"))
+    _, examples, _ = demo.fn(Image.new("RGB", (300, 200), color="green"))
 
     assert examples["visible"] is True
     assert examples["samples"] == [[str(path)] for path in paths]
@@ -379,7 +385,7 @@ def test_predict_hides_examples_when_no_leaf_found():
     demo = build_ui(FakeClassifier(predictions))
     image = Image.new("RGB", (300, 200), color="green")
 
-    _, examples = demo.fn(image)
+    _, examples, _ = demo.fn(image)
 
     assert examples["visible"] is False
     assert examples["samples"] == []
@@ -507,7 +513,8 @@ def test_build_batch_ui_returns_interface(tmp_path):
     assert demo.title == APP_TITLE
     assert demo.article == ABOUT_MODELS
 
-    rows = demo.fn([str(path)])
+    rows, model = demo.fn([str(path)])
+    assert model == "Single model"
 
     assert rows == [["leaf.jpg", "Tomato - Leaf Mold", "60.0%"]]
 
@@ -652,3 +659,251 @@ def test_main_previews_local_model(tmp_path, monkeypatch):
 
     assert loaded == [preview_dir]
     assert isinstance(launched["demo"], gr.TabbedInterface)
+
+def test_flag_prediction(tmp_path):
+    """A report contains only prediction text, flag and timestamp."""
+    import csv
+    from datetime import datetime
+    from app.components import PredictionFlagger
+
+    flagger = PredictionFlagger(tmp_path)
+    prediction = "Model: ResNet18 | Tomato - healthy: 95%"
+
+    flagger.flag(prediction, flag_option="Incorrect prediction")
+
+    files = list(tmp_path.glob("*.csv"))
+    assert len(files) == 1
+
+    with files[0].open() as file:
+        rows = list(csv.reader(file))
+
+    assert rows[0] == ["Prediction", "flag", "timestamp"]
+    assert len(rows) == 2
+    assert len(rows[1]) == 3
+    assert rows[1][0] == prediction
+    assert rows[1][1] == "Incorrect prediction"
+    assert datetime.fromisoformat(rows[1][2])
+
+
+@pytest.mark.parametrize("prediction", [
+    None,
+    "",
+    "   ",
+    ["not text"],
+    Image.new("RGB", (10, 10)),
+])
+def test_flag_without_prediction(tmp_path, prediction):
+    """Missing or non-text predictions cannot be saved."""
+    from app.components import PredictionFlagger
+
+    flagger = PredictionFlagger(tmp_path)
+
+    with pytest.raises(gr.Error, match="Make a prediction"):
+        flagger.flag(prediction)
+
+    assert not list(tmp_path.glob("*.csv"))
+
+
+def test_flag_batch_prediction(tmp_path):
+    from app.app import flag_batch_row
+    from app.components import PredictionFlagger
+
+    flagger = PredictionFlagger(tmp_path)
+    rows = [
+        ["leaf1.jpg", "Tomato - healthy", "95%"],
+        ["leaf2.jpg", "Apple - Apple scab", "82%"],
+    ]
+
+    flag_batch_row(rows, 2, flagger, "ResNet18")
+    report = next(tmp_path.glob("*.csv")).read_text()
+    assert "Model: ResNet18 | Apple - Apple scab: 82%" in report
+    assert "Tomato - healthy" not in report
+    assert "leaf2.jpg" not in report
+
+@pytest.mark.parametrize("rows, row_number", [
+    ([], 1),
+    ([["leaf.jpg", "Tomato - healthy", "95%"]], 2),
+    ([["broken.jpg", "Couldn't read this file", ""]], 1),
+])
+
+def test_reject_invalid_batch_flag(rows, row_number):
+    from app.app import flag_batch_row
+    from unittest.mock import Mock
+    flagger = Mock()
+    with pytest.raises(gr.Error):
+        flag_batch_row(rows, row_number, flagger, "ResNet18")
+    flagger.flag.assert_not_called()
+
+def test_flag_single_prediction():
+    from app.app import flag_single_prediction
+    from unittest.mock import Mock
+
+    flagger = Mock()
+    prediction = "Tomato - healthy: 95.0%"
+
+    flag_single_prediction(prediction, flagger)
+
+    flagger.flag.assert_called_once_with(
+        prediction,
+        flag_option="Incorrect prediction",
+    )
+
+@pytest.mark.parametrize("prediction, visible", [(None, False), ("", False), ("Tomato - healthy: 95.0%", True)])
+
+def test_single_flag_visibility(prediction, visible):
+    from app.app import single_flag_visibility
+    assert single_flag_visibility(prediction)["visible"] == visible
+
+@pytest.mark.parametrize("rows, visible", [(None, False), ([], False),
+    ([["broken.jpg", "Couldn't read this file", ""]], False),
+    ([["leaf.jpg", "Tomato - healthy", "95.0%"]], True),
+])
+
+def test_batch_flag_visibility(rows, visible):
+    from app.app import batch_flag_visibility
+    assert batch_flag_visibility(rows)["visible"] == visible
+
+def test_single_prediction_returns_readable_feedback():
+    demo = build_ui(FakeClassifier(PREDICTIONS))
+    image = Image.new("RGB", (32, 32), "green")
+
+    _, _, prediction_text = demo.fn(image)
+
+    expected = "Model: Single model | " + "; ".join(
+        f"{display_name(name)}: {probability * 100:.1f}%"
+        for name, probability in PREDICTIONS[:5])
+
+    assert prediction_text == expected
+
+def test_reset_single_flagging():
+    from app.app import reset_single_flagging
+
+    examples, prediction, button = reset_single_flagging()
+
+    assert examples["samples"] == []
+    assert examples["visible"] is False
+    assert prediction is None
+    assert button["visible"] is False
+
+def test_single_flag_records_readable_predictions(tmp_path):
+    import csv
+    from app.app import flag_single_prediction
+    from app.components import PredictionFlagger
+
+    demo = build_ui(FakeClassifier(PREDICTIONS))
+    image = Image.new("RGB", (32, 32), "green")
+    html, _, prediction_text = demo.fn(image)
+
+    flagger = PredictionFlagger(tmp_path)
+    flag_single_prediction(prediction_text, flagger)
+
+    with next(tmp_path.glob("*.csv")).open() as file:
+        rows = list(csv.reader(file))
+
+    assert prediction_text in rows[1]
+    assert html not in rows[1]
+    assert "Tomato - Leaf Mold: 60.0%" in rows[1][0]
+    assert len(rows[1][0].split("; ")) == 5
+
+def test_flag_uses_browser_prediction_output():
+    """Flagging reads the prediction delivered alongside the chart."""
+    demo = build_ui(FakeClassifier(PREDICTIONS))
+    prediction_output = demo.output_components[2]
+
+    assert isinstance(prediction_output, gr.Textbox)
+    assert prediction_output.visible is False
+    assert len(demo.input_components) == 1
+
+    flag_button = next(
+        block for block in demo.blocks.values()
+        if isinstance(block, gr.Button)
+        and block.value == "Flag incorrect prediction"
+    )
+
+    flag_event = next(
+        dependency for dependency in demo.config["dependencies"]
+        if any(
+            target[0] == flag_button._id and target[1] == "click"
+            for target in dependency["targets"]
+        )
+    )
+
+    assert flag_event["inputs"] == [prediction_output._id]
+
+
+def test_batch_flag_requires_model():
+    from app.app import flag_batch_row
+    from unittest.mock import Mock
+
+    flagger = Mock()
+    rows = [["leaf.jpg", "Tomato - healthy", "95%"]]
+
+    with pytest.raises(gr.Error, match="Make a prediction"):
+        flag_batch_row(rows, 1, flagger, None)
+
+    flagger.flag.assert_not_called()
+
+
+def test_batch_flag_uses_prediction_model():
+    """Flagging reads the model returned with the batch results."""
+    demo = build_batch_ui(FakeClassifier(PREDICTIONS))
+    model_output = demo.output_components[1]
+
+    assert isinstance(model_output, gr.Textbox)
+    assert model_output.visible is False
+
+    flag_button = next(
+        block for block in demo.blocks.values()
+        if isinstance(block, gr.Button)
+        and block.value == "Flag incorrect prediction"
+    )
+
+    row_number = next(
+        block for block in demo.blocks.values()
+        if isinstance(block, gr.Number)
+        and block.label == "Row to flag"
+    )
+
+    event = next(
+        dependency for dependency in demo.config["dependencies"]
+        if any(
+            target[0] == flag_button._id and target[1] == "click"
+            for target in dependency["targets"]
+        )
+    )
+
+    assert event["inputs"] == [
+        demo.output_components[0]._id,
+        row_number._id,
+        model_output._id,
+    ]
+
+
+def test_successful_flag_disables_button():
+    from app.app import flag_single_prediction, flag_batch_row
+    from unittest.mock import Mock
+
+    flagger = Mock()
+
+    single = flag_single_prediction("Tomato - healthy: 95%", flagger)
+    batch = flag_batch_row(
+        [["leaf.jpg", "Tomato - healthy", "95%"]],
+        1,
+        flagger,
+        "ResNet18",
+    )
+
+    for update in (single, batch):
+        assert update["interactive"] is False
+        assert update["value"] == "Flagged"
+
+
+def test_flag_buttons_reenable():
+    from app.app import single_flag_visibility, reset_batch_flag_button
+
+    for update in (
+        single_flag_visibility("New prediction"),
+        reset_batch_flag_button(),
+    ):
+        assert update["interactive"] is True
+        assert update["value"] == "Flag incorrect prediction"

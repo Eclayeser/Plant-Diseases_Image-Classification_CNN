@@ -5,7 +5,7 @@ import os
 from pathlib import Path
 import gradio as gr
 from PIL import Image
-from app.components import LeafImage, IMAGE_READ_ERRORS, ModelDropdown
+from app.components import LeafImage, IMAGE_READ_ERRORS, ModelDropdown, PredictionFlagger
 from leafapp.config import MODEL_DIR, MODEL_FILE, LABELS_FILE, MODEL_CONFIG_FILE
 from leafapp.config import load_model_registry
 from leafapp.labels import format_class_name
@@ -25,6 +25,10 @@ LOW_CONFIDENCE_MESSAGE = "<p><strong>The model is not confident in this predicti
 MAX_BATCH_FILES = 20  # keeps memory and request time low on Render's free tier
 APP_TITLE = "Plant Disease Classification"
 DISCLAIMER = "It gives a first opinion for the crops and diseases the model was trained on and is not a diagnosis."
+FLAGGING_NOTICE = (
+    "Flagging saves the model name, prediction labels, confidence scores and a timestamp. "
+    "Uploaded images and filenames are not saved in flag reports."
+)
 UPLOAD_CLEANUP = (600, 600)  # every 10 minutes, delete uploads older than 10 minutes
 SHARED_SETTINGS = {  # settings used by both tabs
     "title": APP_TITLE,
@@ -128,15 +132,40 @@ def build_model_selector(model_names, default_model=None):
 
     return selector
 
-def format_predictions(predictions):
+def single_flag_visibility(prediction):
+    """Show the flag button only when a prediction exists."""
+    return gr.update(
+        visible=bool(prediction),
+        interactive=True,
+        value="Flag incorrect prediction",
+    )
+
+def flag_single_prediction(prediction, flagger):
+    """Report the current single-image prediction."""
+    flagger.flag(
+        prediction,
+        flag_option="Incorrect prediction",
+    )
+    return gr.update(interactive=False, value="Flagged")
+
+def reset_single_flagging():
+    """Clear stored predictions and hide flagging controls."""
+    return gr.update(samples=[], visible=False), None, gr.update(visible=False)
+
+
+def format_predictions(predictions, model_name):
     """Render predictions and example images of the top class."""
     names = [display_name(name) for name, _ in predictions]
     percents = [round(probability * 100, 1) for _, probability in predictions]
     chart = prediction_chart_html(names, percents)
+    prediction_text = f"Model: {model_name} | " + "; ".join(
+        f"{name}: {percent:.1f}%"
+        for name, percent in zip(names, percents)
+    )
 
     top_class, top_probability = predictions[0]
     if top_class == NO_LEAF_CLASS:
-        return NO_LEAF_MESSAGE + chart, gr.update(samples=[], visible=False)
+        return NO_LEAF_MESSAGE + chart, gr.update(samples=[], visible=False), prediction_text
     if is_low_confidence(top_class, top_probability):
         chart = LOW_CONFIDENCE_MESSAGE + chart
 
@@ -147,20 +176,56 @@ def format_predictions(predictions):
         samples=pictures,
         visible=bool(pictures),
         label=f"Examples of {format_class_name(top_class)}",
+    ), prediction_text
+
+def wire_single_flagging(demo, examples_dataset, prediction_output):
+    """Configure single-image flagging and reset callbacks."""
+    # The built-in Clear only resets the Dataset's selected index, so also hide the examples
+    clear_button = next(
+        b for b in demo.blocks.values()
+        if isinstance(b, gr.ClearButton)
     )
+
+    flagger = PredictionFlagger(".gradio/flagged/single")
+
+    with demo:
+        gr.Markdown(FLAGGING_NOTICE)
+        flag_button = gr.Button("Flag incorrect prediction", visible=False)
+        clear_button.click(
+            fn=reset_single_flagging,
+            outputs=[examples_dataset, prediction_output, flag_button],
+            queue=False,
+            api_visibility="private",
+        )
+        prediction_output.change(
+            fn=single_flag_visibility,
+            inputs=prediction_output,
+            outputs=flag_button,
+            queue=False,
+            api_visibility="private",
+        )
+
+        flag_button.click(
+            fn=lambda prediction: flag_single_prediction(prediction, flagger),
+            inputs=prediction_output,
+            outputs=flag_button,
+            trigger_mode="once",
+            api_visibility="private",
+        )
+
 
 def build_ui(classifier, model_names=None, default_model=None):
     """Build the single-image tab, optionally with model selection."""
 
     def predict_single(image):
         if image is None:
-            return None, gr.update(samples=[], visible=False)
-        return format_predictions(classifier.top_k(image, k=5))
+            return None, gr.update(samples=[], visible=False), None
+        return format_predictions(classifier.top_k(image, k=5), default_model or "Single model")
 
     def predict_selected(image, model_name):
         if image is None:
-            return None, gr.update(samples=[], visible=False)
-        return format_predictions(classifier.top_k(model_name, image, k=5))
+            return None, gr.update(samples=[], visible=False), None
+        return format_predictions(classifier.top_k(model_name, image, k=5), model_name)
 
     image_input = LeafImage(type="pil", label="Upload a leaf image")
     gallery = sorted(GALLERY_DIR.glob("*.jpg"))
@@ -183,10 +248,12 @@ def build_ui(classifier, model_names=None, default_model=None):
         render=False,
     )
 
+    prediction_output = gr.Textbox(label="Prediction report", visible=False, interactive=False)
+
     demo = gr.Interface(
         fn=predict_fn,
         inputs=inputs,
-        outputs=[gr.HTML(label="Top 5 Predictions"), examples_dataset],
+        outputs=[gr.HTML(label="Top 5 Predictions"), examples_dataset, prediction_output],
         description=f"Upload a plant leaf image to identify its disease, or pick one from the gallery below. {DISCLAIMER}",
         examples=examples,
         cache_examples=False,
@@ -194,23 +261,87 @@ def build_ui(classifier, model_names=None, default_model=None):
         **SHARED_SETTINGS,
     )
 
-    # The built-in Clear only resets the Dataset's selected index, so also hide the examples
-    clear_button = next(
-        b for b in demo.blocks.values()
-        if isinstance(b, gr.ClearButton)
+    wire_single_flagging(demo, examples_dataset, prediction_output)
+    return demo
+
+
+def batch_flag_visibility(rows):
+    """Show flagging controls when at least one valid prediction exists."""
+    has_prediction = any(confidence for _, _, confidence in (rows or []))
+    return gr.update(visible=has_prediction)
+
+def flag_batch_row(rows, row_number, flagger, model_name):
+    """Report an individual prediction from the batch table."""
+
+    if not rows or row_number is None or not 1 <= row_number <= len(rows):
+        raise gr.Error("Select a valid prediction row.")
+
+    _, prediction, confidence = rows[int(row_number) - 1]
+
+    if not confidence:
+        raise gr.Error("This row does not contain a valid prediction.")
+
+    if not model_name:
+        raise gr.Error("Make a prediction before flagging it.")
+
+    flagger.flag(
+        f"Model: {model_name} | {prediction}: {confidence}",
+        flag_option="Incorrect prediction",
+    )
+    return gr.update(interactive=False, value="Flagged")
+
+
+def reset_batch_flag_button():
+    """Allow another report when the batch results or selected row change."""
+    return gr.update(
+        interactive=True,
+        value="Flag incorrect prediction",
     )
 
+
+def wire_batch_flagging(demo, model_output):
+    """Configure batch prediction flagging callbacks."""
+    flagger = PredictionFlagger(".gradio/flagged/batch")
     with demo:
-        clear_button.click(lambda: gr.update(samples=[], visible=False), outputs=examples_dataset)
-    return demo
+        gr.Markdown(FLAGGING_NOTICE)
+        with gr.Row(visible=False) as flag_controls:
+            row_number = gr.Number(label="Row to flag", precision=0, minimum=1)
+            flag_button = gr.Button("Flag incorrect prediction")
+
+        demo.output_components[0].change(
+            fn=batch_flag_visibility,
+            inputs=demo.output_components[0],
+            outputs=flag_controls,
+            queue=False,
+            api_visibility="private",
+        )
+
+        for component in (demo.output_components[0], row_number, model_output):
+            component.change(
+                fn=reset_batch_flag_button,
+                outputs=flag_button,
+                queue=False,
+                api_visibility="private",
+            )
+
+        flag_button.click(
+            fn=lambda rows, row, model: flag_batch_row(rows, row, flagger, model),
+            inputs=[demo.output_components[0], row_number, model_output],
+            outputs=flag_button,
+            trigger_mode="once",
+            api_visibility="private",
+        )
+
 
 def build_batch_ui(classifier, model_names=None, default_model=None):
     """Build the batch tab, optionally with model selection."""
     def predict(files):
-        return predict_batch(classifier, files)
+        rows = predict_batch(classifier, files)
+        return rows, (default_model or "Single model") if rows else None
 
     def predict_selected(files, model_name):
-        return predict_batch(classifier, files, model_name=model_name)
+        rows = predict_batch(classifier, files, model_name=model_name)
+        return rows, model_name if rows else None
 
     file_input = gr.File(file_count="multiple", file_types=["image"],
                          type="filepath", label="Upload leaf images")
@@ -221,31 +352,51 @@ def build_batch_ui(classifier, model_names=None, default_model=None):
         inputs = [file_input, build_model_selector(model_names, default_model)]
         predict_fn = predict_selected
 
-    return gr.Interface(
+    model_output = gr.Textbox(
+        label="Prediction model",
+        visible=False,
+        interactive=False,
+    )
+
+    demo = gr.Interface(
         fn=predict_fn,
         inputs=inputs,
-        outputs=gr.Dataframe(
+        outputs=[gr.Dataframe(
             headers=["File", "Prediction", "Confidence"],
+            type="array",
+            show_row_numbers=True,
             label="Predictions",
             column_widths=["30%", "38%", "32%"],
             wrap=True,
-        ),
+        ), model_output],
         description=f"Upload up to {MAX_BATCH_FILES} leaf photos at once to get the top prediction for each one. {DISCLAIMER}",
         api_name="predict_batch",
         **SHARED_SETTINGS,
     )
 
 
+    wire_batch_flagging(demo, model_output)
+    return demo
+
+
 def build_deployed_interfaces(model_dir=None):
     """Construct both tabs using the same classifier or model manager."""
     if model_dir is not None:
         classifier = LeafClassifier.from_dir(model_dir)
-        return build_ui(classifier), build_batch_ui(classifier)
+        name = f"Local preview ({Path(model_dir).name})"
+        return (
+            build_ui(classifier, default_model=name),
+            build_batch_ui(classifier, default_model=name),
+        )
     registry = load_model_registry()
     models = registry["models"]
     if len(models) == 1:
         classifier = LeafClassifier.from_dir(MODEL_DIR)
-        return build_ui(classifier), build_batch_ui(classifier)
+        name = models[0]["name"]
+        return (
+            build_ui(classifier, default_model=name),
+            build_batch_ui(classifier, default_model=name),
+        )
 
     model_dirs = {
         model["name"]: MODEL_DIR / model["model_id"]

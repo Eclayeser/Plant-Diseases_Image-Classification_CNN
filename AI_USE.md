@@ -628,3 +628,8 @@ Approximate share of AI-generated code: 60%.
 - AI assisted with unit tests, deployment smoke tests, implementing review fixes, and resolving merge conflicts with dev.
 - I reviewed the changes, manually tested the interface and ran all 276 tests, achieving 100% statement coverage.
 - Approximate share of AI-generated code: 40%.
+
+## SGP-87: Flag Wrong Predictions (Pranay Singh)
+- AI assisted with regression tests, refactoring flagging callbacks, and debugging.
+- I manually verified single-image flagging and ran the automated tests.
+- Approximate share of AI-generated code: 40%

@@ -32,3 +32,24 @@ class ModelDropdown(gr.Dropdown):
             value = self.reset_value
 
         return super().postprocess(value)
+
+class PredictionFlagger:
+    """Record prediction text without retaining uploaded images."""
+
+    def __init__(self, flagging_dir):
+        self._logger = gr.CSVLogger()
+        self._logger.setup(
+            [gr.Textbox(label="Prediction", render=False)],
+            str(flagging_dir),
+        )
+
+    def flag(self, prediction: str, flag_option="Incorrect prediction"):
+        if not isinstance(prediction, str) or not prediction.strip():
+            raise gr.Error("Make a prediction before flagging it.")
+
+        count = self._logger.flag(
+            [prediction],
+            flag_option=flag_option,
+        )
+        gr.Info("Prediction flagged. Thank you for your feedback.")
+        return count
