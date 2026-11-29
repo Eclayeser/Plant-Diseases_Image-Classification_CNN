@@ -534,3 +534,24 @@ def test_reset_single_flagging():
     assert examples["visible"] is False
     assert prediction is None
     assert button["visible"] is False
+
+def test_single_flag_records_readable_predictions(tmp_path):
+    import csv
+    from app.app import flag_single_prediction
+    from app.components import PredictionFlagger
+
+    demo = build_ui(FakeClassifier(PREDICTIONS))
+    image = Image.new("RGB", (32, 32), "green")
+    html, _, prediction_text = demo.fn(image)
+
+    flagger = PredictionFlagger()
+    flagger.setup([gr.Textbox(label="Prediction")], str(tmp_path))
+    flag_single_prediction(prediction_text, flagger)
+
+    with next(tmp_path.glob("*.csv")).open() as file:
+        rows = list(csv.reader(file))
+
+    assert prediction_text in rows[1]
+    assert html not in rows[1]
+    assert "Tomato - Leaf Mold: 60.0%" in rows[1][0]
+    assert len(rows[1][0].split("; ")) == 5
