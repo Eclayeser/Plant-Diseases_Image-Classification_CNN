@@ -189,9 +189,10 @@ The app is designed so that the user makes the decision:
 - Both tabs state that the result is not a diagnosis, and the "Read more" panel asks users to confirm it with an agronomist or plant-health expert before any treatment.
 - A file that cannot be read or is too large produces an error message in place of a prediction.
 - After a prediction it shows three training photos of the predicted class, so the user can compare them with their own leaf.
+- A flag button on both tabs lets the user report a prediction they think is wrong.
 - The three models the app serves are pinned in `deployment/model.lock.json`. Changing them requires a reviewed pull request to `main` and a passing `deploy-check` workflow.
 
-One safeguard was not built: the app gives the user no way to report a wrong prediction. The 50% threshold of the warning is a reasoned choice, because below it the model gives its own top answer less than an even chance, and it was not tuned on validation data.
+One safeguard is limited: flag reports are saved in a file on the server, and the free Render instance has no persistent disk, so they are lost at every restart. The 50% threshold of the warning is a reasoned choice, because below it the model gives its own top answer less than an even chance, and it was not tuned on validation data.
 
 ## Security
 
@@ -214,7 +215,7 @@ The app is public, requires no login and, like every Gradio app, also accepts AP
 | What does the app receive? | The uploaded photo and nothing else. There is no account, login, name or email |
 | Where does the photo go? | To the app's server on Render, only to make the prediction. The running app does not send it to ClearML or anywhere else. As the host, Render handles the photo in transit |
 | How long is it kept? | A clean-up runs every 10 minutes and deletes uploads older than 10 minutes, so a photo is removed within 20 minutes. The free instance has no persistent disk, so nothing survives a restart |
-| Is anything else stored? | No. Gradio's flagging is switched off, so no prediction is saved, and its usage analytics are switched off as well |
+| Is anything else stored? | Only flag reports. When a user flags a prediction, the app saves the model name, the predicted labels with their probabilities and the time in a CSV file on the server. The photo and its file name are not included. Like the photos, the reports do not survive a restart. Gradio's usage analytics are switched off |
 | What about location data in phone photos? | The app reads only the pixels, and the file is deleted with the rest |
 | Was personal data used for training? | None: PlantVillage is a public dataset of leaf photos with no people in it, and no user data is used for training |
 
@@ -222,7 +223,7 @@ The app is public, requires no login and, like every Gradio app, also accepts AP
 
 | Where | What is disclosed |
 |---|---|
-| In the app | A note that predictions come from AI models and can be wrong; "not a diagnosis" on both tabs; a "Read more" panel with the intended use, the training data, the 14 crops and the known limitations, linking to this card; after a prediction, three training photos of the predicted class |
+| In the app | A note that predictions come from AI models and can be wrong; "not a diagnosis" on both tabs; a "Read more" panel with the intended use, the training data, the 14 crops and the known limitations, linking to this card; after a prediction, three training photos of the predicted class; a notice on both tabs saying what a flag report saves |
 | In the repository | This card, the success criteria fixed before the test-set evaluation, a write-up of every experiment with its ClearML tasks, and all of the code |
 | Use of AI tools | Declared per file in `AI_USE.md` |
 | Kept in place by | `test_description_says_not_a_diagnosis` and `test_about_panel_explains_the_models` |
@@ -238,7 +239,7 @@ Explainability is limited, because the models have between 1.0 and 11.2 million 
 | Each deployed model | Pinned by its ClearML model ID, which leads back to the training task, its configuration and its seed. A model cannot be published for the app unless a responsible person is named |
 | Each change to the code | A reviewed pull request, with the tests and a deployment check run on every push |
 | Decisions | Meeting summaries, experiment write-ups and `AI_USE.md` |
-| Users | The result is a first opinion, and the decision to treat remains with the grower and their expert |
+| Users | The result is a first opinion, and the decision to treat remains with the grower and their expert. Users can report a wrong prediction with the flag button |
 
 ## Risk mitigation
 
