@@ -7,7 +7,7 @@ import pytest
 from PIL import Image
 
 import leafapp.config
-from app.app import GALLERY_DIR, EXAMPLES_FOR_PREDICTED_DIR, build_batch_ui, build_ui, format_class_name, predict_batch, MAX_BATCH_FILES, display_name, ABOUT_MODELS, APP_TITLE
+from app.app import GALLERY_DIR, build_batch_ui, build_ui, format_class_name, predict_batch, MAX_BATCH_FILES, display_name, ABOUT_MODELS, APP_TITLE
 from leafapp.predict import LeafClassifier
 
 
@@ -216,17 +216,18 @@ def test_predict_has_no_warning_for_a_leaf():
     assert "No leaf found" not in html
 
 
-def test_predict_shows_examples_of_top_class():
-    """A leaf prediction shows the 3 example images of the top class with its name."""
+def test_predict_shows_examples_of_top_class(tmp_path, monkeypatch):
+    """A leaf prediction shows the example images of the top class with its name."""
+    class_folder = tmp_path / "Tomato___Leaf_Mold"
+    class_folder.mkdir()
+    paths = [save_leaf_image(class_folder, f"{n}.jpg") for n in (1, 2, 3)]
+    monkeypatch.setattr("app.app.EXAMPLES_FOR_PREDICTED_DIR", tmp_path)
     demo = build_ui(FakeClassifier(PREDICTIONS))
-    image = Image.new("RGB", (300, 200), color="green")
 
-    _, examples = demo.fn(image)
+    _, examples = demo.fn(Image.new("RGB", (300, 200), color="green"))
 
-    expected = [[str(path)] for path in sorted((EXAMPLES_FOR_PREDICTED_DIR / "Tomato___Leaf_Mold").glob("*.jpg"))]
     assert examples["visible"] is True
-    assert examples["samples"] == expected
-    assert len(examples["samples"]) == 3
+    assert examples["samples"] == [[str(path)] for path in paths]
     assert examples["label"] == "Examples of Tomato - Leaf Mold"
 
 
@@ -240,21 +241,6 @@ def test_predict_hides_examples_when_no_leaf_found():
 
     assert examples["visible"] is False
     assert examples["samples"] == []
-
-
-def test_every_leaf_class_has_three_examples():
-    """Each leaf class folder holds 3 readable images, and the background class has none."""
-    folders = [folder for folder in EXAMPLES_FOR_PREDICTED_DIR.iterdir() if folder.is_dir()]
-
-    assert len(folders) == 38
-    assert not (EXAMPLES_FOR_PREDICTED_DIR / "Background_without_leaves").exists()
-
-    for folder in folders:
-        images = list(folder.glob("*.jpg"))
-        assert len(images) == 3, f"{folder.name} should have 3 example images"
-        for path in images:
-            with Image.open(path) as image:
-                assert image.width > 0, f"{path} should be a valid image"
 
 
 def test_examples_output_is_a_dataset():

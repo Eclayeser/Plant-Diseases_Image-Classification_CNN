@@ -45,3 +45,21 @@ jobs:
           demo = build_ui(LeafClassifier.from_dir())
           print(demo.fn(Image.new("RGB", (300, 200), "green")))
           EOF
+      - name: Check every leaf class has 3 readable example images
+        run: |
+          python - <<'EOF'
+          from pathlib import Path
+          from PIL import Image
+
+          folder = Path("app/class_examples")
+          classes = [d for d in folder.iterdir() if d.is_dir()]
+          assert len(classes) == 38, f"Expected 38 class folders, found {len(classes)}"
+          assert not (folder / "Background_without_leaves").exists()
+          for class_folder in classes:
+              images = list(class_folder.glob("*.jpg"))
+              assert len(images) == 3, f"{class_folder.name} should have 3 example images"
+              for path in images:
+                  with Image.open(path) as image:
+                      image.verify()
+          print(f"{len(classes)} classes with 3 readable example images each")
+          EOF
