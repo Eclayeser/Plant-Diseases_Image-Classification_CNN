@@ -114,6 +114,12 @@ def upload_export(training_task, config, files, responsible, run_type, issue_id,
 
 
 def main(task_id, out_dir=MODEL_DIR, upload=False, responsible=None, run_type=None, issue_id=""):
+    """Download the training task's best checkpoint and export it to out_dir.
+
+    Check the ONNX output against PyTorch on a sample input, then write the
+    labels and config alongside the ONNX model. With upload=True, publish the
+    three files together as a model in ClearML.
+    """
     training_task = get_task(task_id)
     checkpoint_path = download_checkpoint(training_task, DEFAULT_ARTIFACT)
 
