@@ -173,6 +173,42 @@ def format_predictions(predictions, model_name):
         label=f"Examples of {format_class_name(top_class)}",
     ), prediction_text
 
+def wire_single_flagging(demo, examples_dataset, prediction_output):
+    """Configure single-image flagging and reset callbacks."""
+    # The built-in Clear only resets the Dataset's selected index, so also hide the examples
+    clear_button = next(
+        b for b in demo.blocks.values()
+        if isinstance(b, gr.ClearButton)
+    )
+
+    flagger = PredictionFlagger()
+    flagger.setup([gr.Textbox(label="Prediction", render=False)], ".gradio/flagged/single")
+
+    with demo:
+        gr.Markdown(FLAGGING_NOTICE)
+        flag_button = gr.Button("Flag incorrect prediction", visible=False)
+        clear_button.click(
+            fn=reset_single_flagging,
+            outputs=[examples_dataset, prediction_output, flag_button],
+            queue=False,
+            api_visibility="private",
+        )
+        demo.output_components[0].change(
+            fn=single_flag_visibility,
+            inputs=demo.output_components[0],
+            outputs=flag_button,
+            queue=False,
+            api_visibility="private",
+        )
+
+        flag_button.click(
+            fn=lambda prediction: flag_single_prediction(prediction, flagger),
+            inputs=prediction_output,
+            outputs=None,
+            api_visibility="private",
+        )
+
+
 def build_ui(classifier, model_names=None, default_model=None):
     """Build the single-image tab, optionally with model selection."""
 
@@ -220,39 +256,7 @@ def build_ui(classifier, model_names=None, default_model=None):
         **SHARED_SETTINGS,
     )
 
-    # The built-in Clear only resets the Dataset's selected index, so also hide the examples
-    clear_button = next(
-        b for b in demo.blocks.values()
-        if isinstance(b, gr.ClearButton)
-    )
-
-    flagger = PredictionFlagger()
-    flagger.setup([gr.Textbox(label="Prediction", render=False)], ".gradio/flagged/single")
-
-    with demo:
-        gr.Markdown(FLAGGING_NOTICE)
-        flag_button = gr.Button("Flag incorrect prediction", visible=False)
-        clear_button.click(
-            fn=reset_single_flagging,
-            outputs=[examples_dataset, prediction_output, flag_button],
-            queue=False,
-            api_visibility="private",
-        )
-        demo.output_components[0].change(
-            fn=single_flag_visibility,
-            inputs=demo.output_components[0],
-            outputs=flag_button,
-            queue=False,
-            api_visibility="private",
-        )
-
-        flag_button.click(
-            fn=lambda prediction: flag_single_prediction(prediction, flagger),
-            inputs=prediction_output,
-            outputs=None,
-            api_visibility="private",
-        )
-
+    wire_single_flagging(demo, examples_dataset, prediction_output)
     return demo
 
 
@@ -279,6 +283,32 @@ def flag_batch_row(rows, row_number, flagger, model_name):
         [f"Model: {model_name} | {prediction}: {confidence}"],
         flag_option="Incorrect prediction",
     )
+
+
+def wire_batch_flagging(demo, model_output):
+    """Configure batch prediction flagging callbacks."""
+    flagger = PredictionFlagger()
+    flagger.setup([gr.Textbox(label="Prediction", render=False)], ".gradio/flagged/batch")
+    with demo:
+        gr.Markdown(FLAGGING_NOTICE)
+        with gr.Row(visible=False) as flag_controls:
+            row_number = gr.Number(label="Row to flag", precision=0, minimum=1)
+            flag_button = gr.Button("Flag incorrect prediction")
+
+        demo.output_components[0].change(
+            fn=batch_flag_visibility,
+            inputs=demo.output_components[0],
+            outputs=flag_controls,
+            queue=False,
+            api_visibility="private",
+        )
+
+        flag_button.click(
+            fn=lambda rows, row, model: flag_batch_row(rows, row, flagger, model),
+            inputs=[demo.output_components[0], row_number, model_output],
+            outputs=None,
+            api_visibility="private",
+        )
 
 
 def build_batch_ui(classifier, model_names=None, default_model=None):
@@ -323,29 +353,7 @@ def build_batch_ui(classifier, model_names=None, default_model=None):
     )
 
 
-    flagger = PredictionFlagger()
-    flagger.setup([gr.Textbox(label="Prediction", render=False)], ".gradio/flagged/batch")
-    with demo:
-        gr.Markdown(FLAGGING_NOTICE)
-        with gr.Row(visible=False) as flag_controls:
-            row_number = gr.Number(label="Row to flag", precision=0, minimum=1)
-            flag_button = gr.Button("Flag incorrect prediction")
-
-        demo.output_components[0].change(
-            fn=batch_flag_visibility,
-            inputs=demo.output_components[0],
-            outputs=flag_controls,
-            queue=False,
-            api_visibility="private",
-        )
-
-        flag_button.click(
-            fn=lambda rows, row, model: flag_batch_row(rows, row, flagger, model),
-            inputs=[demo.output_components[0], row_number, model_output],
-            outputs=None,
-            api_visibility="private",
-        )
-
+    wire_batch_flagging(demo, model_output)
     return demo
 
 
