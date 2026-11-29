@@ -610,3 +610,8 @@ Approximate share of AI-generated code: 60%.
 - Claude suggested how to split both `main` functions and helped me write the helper functions and the `TrainingRun` state object by providing skeletons for me to fill in the gaps.
 - No tests were changed; the existing tests pass unchanged.
 - Approximate share of AI-generated code: 65%.
+
+## app/app.py, tests/test_app.py (SGP-99, Illia Putintsev)
+
+- Claude suggested the threshold of 0.5 and suggested the code changes and wrote the tests. I changed the warning text and tested locally.
+- Approximate share of AI-generated code: 60%
