@@ -1,3 +1,5 @@
+"""Check ClearML metrics, plots, artifacts and task management."""
+
 import argparse
 from unittest.mock import MagicMock
 
@@ -23,7 +25,9 @@ from leafapp.tracking import (
     validate_issue_id,
     download_dataset_from_clearml,
     upload_dataset_to_clearml, 
+    add_tracking_args,
     PROJECT_NAME, 
+    NAMES,
 )
 from clearml.utilities.proxy_object import ProxyDictPostWrite
 from leafapp.checkpoints import save_checkpoint, load_checkpoint
@@ -598,3 +602,32 @@ def test_download_dataset_returns_cached_folder(fake_clearml, tmp_path):
 
     assert download_dataset_from_clearml("ds-1") == tmp_path
     fake_clearml.Dataset.get.assert_called_once_with(dataset_id="ds-1", only_completed=True)
+
+
+def make_parser(**kwargs):
+    parser = argparse.ArgumentParser()
+    add_tracking_args(parser, **kwargs)
+    return parser
+
+
+def test_add_tracking_args_gives_the_shared_defaults():
+    args = make_parser().parse_args(["--responsible", NAMES[0]])
+    assert args.responsible == NAMES[0]
+    assert args.run_type == "debugging"
+    assert args.issue_id == ""
+
+
+def test_add_tracking_args_requires_responsible_by_default():
+    with pytest.raises(SystemExit):
+        make_parser().parse_args([])
+
+
+def test_add_tracking_args_can_make_responsible_optional():
+    args = make_parser(responsible_required=False).parse_args([])
+    assert args.responsible is None
+
+
+@pytest.mark.parametrize("argv", [["--responsible", "Not A Teammate"], ["--responsible", NAMES[0], "--issue-id", "ABC-1"]])
+def test_add_tracking_args_rejects_invalid_values(argv):
+    with pytest.raises(SystemExit):
+        make_parser().parse_args(argv)

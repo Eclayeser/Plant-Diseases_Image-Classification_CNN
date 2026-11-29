@@ -1,3 +1,5 @@
+"""Check that YAML experiment settings load into a dictionary."""
+
 import yaml
 
 from leafapp.config import load_config

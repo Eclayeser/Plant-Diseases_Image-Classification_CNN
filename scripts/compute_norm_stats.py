@@ -1,4 +1,5 @@
-# Computes the mean and std of each colour over the plant_village training photos.
+"""Compute per-channel mean and standard deviation on the PlantVillage training split."""
+
 import torch
 
 from leafapp.data import (

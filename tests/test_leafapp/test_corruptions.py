@@ -1,3 +1,5 @@
+"""Check image corruption transforms at different severities."""
+
 import pickle
 
 import pytest

@@ -1,3 +1,5 @@
+"""Export a training checkpoint to ONNX and optionally publish it to ClearML."""
+
 import argparse
 import json
 from pathlib import Path
@@ -25,10 +27,8 @@ from leafapp.tracking import (
     build_tags,
     close_task,
     initialise_task,
-    validate_issue_id,
-    NAMES,
     PROJECT_NAME,
-    RUN_TYPES,
+    add_tracking_args,
 )
 
 
@@ -46,9 +46,11 @@ def parse_args(argv=None):
     )
 
     parser.add_argument("--upload", action="store_true", help="Upload the exported files to the ClearML Models tab as one published model.")
-    parser.add_argument("--responsible", choices=NAMES, help="Name who is responsible for / triggered the run. Required with --upload.")
-    parser.add_argument("--run-type", choices=RUN_TYPES, default="debugging", help="Describe the purpose of the run.")
-    parser.add_argument("--issue-id", default="", help="Pin issue identifier in format 'SGP-XXX'", type=validate_issue_id)
+    add_tracking_args(
+        parser,
+        responsible_required=False,
+        responsible_help="Name who is responsible for / triggered the run. Required with --upload.",
+    )
 
     args = parser.parse_args(argv)
 
@@ -112,6 +114,12 @@ def upload_export(training_task, config, files, responsible, run_type, issue_id,
 
 
 def main(task_id, out_dir=MODEL_DIR, upload=False, responsible=None, run_type=None, issue_id=""):
+    """Download the training task's best checkpoint and export it to out_dir.
+
+    Check the ONNX output against PyTorch on a sample input, then write the
+    labels and config alongside the ONNX model. With upload=True, publish the
+    three files together as a model in ClearML.
+    """
     training_task = get_task(task_id)
     checkpoint_path = download_checkpoint(training_task, DEFAULT_ARTIFACT)
 

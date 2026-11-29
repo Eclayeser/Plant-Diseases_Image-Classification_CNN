@@ -1,3 +1,5 @@
+"""Test the Gradio interface, upload handling and displayed predictions."""
+
 import runpy
 import sys
 

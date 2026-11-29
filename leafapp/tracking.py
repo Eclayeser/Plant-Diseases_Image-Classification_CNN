@@ -4,8 +4,8 @@ import argparse
 import logging
 from pathlib import Path
 from typing import Any, Mapping
-from clearml import Task
 import numpy as np
+from numpy.typing import ArrayLike
 
 
 LOGGER = logging.getLogger(__name__)
@@ -31,6 +31,17 @@ def validate_issue_id(value):
     if value and not value.startswith("SGP-"):
         raise argparse.ArgumentTypeError("--issue-id must be in 'SGP-XXX' format.")
     return value
+
+
+def add_tracking_args(
+    parser,
+    responsible_required=True,
+    responsible_help="Name who is responsible for / triggered the run.",
+):
+    """Add the ClearML tracking arguments shared by the entry points: --responsible, --run-type and --issue-id."""
+    parser.add_argument("--responsible", required=responsible_required, choices=NAMES, help=responsible_help)
+    parser.add_argument("--run-type", choices=RUN_TYPES, default="debugging", help="Describe the purpose of the run.")
+    parser.add_argument("--issue-id", default="", type=validate_issue_id, help="Pin issue identifier in format 'SGP-XXX'")
 
 
 def initialise_task(
@@ -86,8 +97,30 @@ def log_epoch_metrics(
                 iteration=epoch,
             )
 
-def build_confusion_layout(matrix):
-    """Build the layout for the normalised confusion matrix."""
+
+def build_non_zero_shapes(matrix: np.ndarray) -> list[dict[str, Any]]:
+    """Create outlines around non-zero confusion matrix cells."""
+    shapes = []
+    for row_idx, row in enumerate(matrix):
+        for col_idx, value in enumerate(row):
+            if value > 0:
+                shapes.append({
+                    "type": "rect",
+                    "x0": col_idx - 0.5,
+                    "x1": col_idx + 0.5,
+                    "y0": row_idx - 0.5,
+                    "y1": row_idx + 0.5,
+                    "line": {
+                        "color": "rgba(60, 60, 60, 0.2)",
+                        "width": 0.8,
+                    },
+                    "fillcolor": "rgba(0,0,0,0)",
+                })
+    return shapes
+
+
+def build_confusion_layout(matrix: np.ndarray) -> dict[str, Any]:
+    """Build cell labels and outlines from raw counts for the row-percentage heatmap."""
 
     layout = {
         "width": 1800,
@@ -128,8 +161,13 @@ def build_confusion_layout(matrix):
 
     return layout
 
-def log_confusion_matrix(logger, epoch, matrix, class_names):
-    """Report the normalised validation confusion matrix and error rates."""
+
+def log_confusion_matrix(logger: Any, epoch: int, matrix: ArrayLike, class_names: list[str]) -> None:
+    """Log a validation confusion matrix and the highest per-class error rates.
+
+    Supply raw counts with true classes on rows and predictions on columns,
+    both in class_names order. Cell labels show counts and colours show row percentages.
+    """
 
     counts = np.asarray(matrix, dtype=float)
     row_totals = counts.sum(axis=1, keepdims=True)
@@ -159,8 +197,13 @@ def log_confusion_matrix(logger, epoch, matrix, class_names):
 
     log_class_error_rates(logger, epoch, counts, class_names)
 
-def log_class_error_rates(logger, epoch, matrix, class_names):
-    """Report the ten classes with the highest validation error rates."""
+
+def log_class_error_rates(logger: Any, epoch: int, matrix: ArrayLike, class_names: list[str]) -> None:
+    """Log up to ten classes with the highest validation error rates.
+
+    Rows of the raw count matrix are true classes and columns are predictions.
+    Classes with no validation samples are excluded.
+    """
 
     counts = np.asarray(matrix, dtype=float)
     row_counts = counts.sum(axis=1)
@@ -215,26 +258,6 @@ def log_class_error_rates(logger, epoch, matrix, class_names):
         figure=figure,
         iteration=epoch,
     )
-
-def build_non_zero_shapes(matrix):
-    """Create outlines around non-zero confusion matrix cells."""
-    shapes = []
-    for row_idx, row in enumerate(matrix):
-        for col_idx, value in enumerate(row):
-            if value > 0:
-                shapes.append({
-                    "type": "rect",
-                    "x0": col_idx - 0.5,
-                    "x1": col_idx + 0.5,
-                    "y0": row_idx - 0.5,
-                    "y1": row_idx + 0.5,
-                    "line": {
-                        "color": "rgba(60, 60, 60, 0.2)",
-                        "width": 0.8,
-                    },
-                    "fillcolor": "rgba(0,0,0,0)",
-                })
-    return shapes
 
 def log_final_metrics(logger: Any, metrics: Mapping[str, Any]) -> None:
     """Report each single-number metric (e.g. accuracy, f1) as a ClearML single value."""

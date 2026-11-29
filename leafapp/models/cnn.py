@@ -1,3 +1,5 @@
+"""Build the baseline CNN from configurable convolution blocks."""
+
 from torch import nn
 
 DEFAULT_DROPOUT_P = 0.2

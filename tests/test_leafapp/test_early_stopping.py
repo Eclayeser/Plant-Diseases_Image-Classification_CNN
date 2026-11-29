@@ -1,3 +1,5 @@
+"""Check how validation loss and patience determine when training stops."""
+
 from leafapp.early_stopping import EarlyStopping
 
 

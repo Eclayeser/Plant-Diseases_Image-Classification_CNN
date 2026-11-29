@@ -13,9 +13,8 @@ from leafapp.checkpoints import load_checkpoint
 from leafapp.data import load_subset, make_batch_transform, split
 from leafapp.tracking import (
     DEFAULT_ARTIFACT,
-    NAMES,
     PROJECT_NAME,
-    RUN_TYPES,
+    add_tracking_args,
     build_tags,
     close_task,
     download_checkpoint,
@@ -23,7 +22,6 @@ from leafapp.tracking import (
     initialise_task,
     sanitise_name,
     upload_file,
-    validate_issue_id,
 )
 
 RESULTS_DIR = ROOT / "outputs" / "robustness"
@@ -39,9 +37,7 @@ def parse_args(argv=None):
     parser.add_argument("--corruptions", nargs="+", choices=list(CORRUPTIONS), default=list(CORRUPTIONS),
                         help="Corruptions to run (default: all).")
     parser.add_argument("--limit", type=int, default=None, help="Only use the first N images, for quick checks.")
-    parser.add_argument("--responsible", required=True, choices=NAMES, help="Name who is responsible for the run.")
-    parser.add_argument("--run-type", choices=RUN_TYPES, default="debugging", help="Describe the purpose of the run.")
-    parser.add_argument("--issue-id", default="", type=validate_issue_id, help="Issue in format 'SGP-XXX'.")
+    add_tracking_args(parser)
     return parser.parse_args(argv)
 
 

@@ -1,3 +1,5 @@
+"""Test classification metrics, error examples and report writing."""
+
 import pytest
 import torch
 from torch import nn
