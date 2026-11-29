@@ -35,6 +35,7 @@ from leafapp.tracking import (
 
 LOGGER = logging.getLogger(__name__)
 DEFAULT_CHECKPOINT_INTERVAL = 5
+VALIDATION_METRICS = ["accuracy", "f1", "confusion-matrix"]
 
 def parse_args(argv=None):
     """
@@ -154,6 +155,7 @@ class TrainingRun:
     best_checkpoint_pending: bool = False
     final_checkpoint_uploaded: bool = False
     best_checkpoint_uploaded: bool = False
+    best_validation_loss: float = float("inf")
 
 
 def checkpoint_contents(run):
@@ -331,6 +333,102 @@ def make_early_stopping(train_cfg):
     return EarlyStopping(patience=train_cfg["patience"], min_delta=train_cfg["min_delta"])
 
 
+def validate(run, val_loader, criterion, device):
+    """Return the validation loss and VALIDATION_METRICS for the current model."""
+    return calculate_metrics_per_loader(
+        model=run.model,
+        loader=val_loader,
+        device=device,
+        class_names=run.class_names,
+        criterion=criterion,  # triggers loss calculation
+        metrics_list=VALIDATION_METRICS,
+    )
+
+
+def record_epoch(history_metrics, train_metrics, val_metrics):
+    """Append this epoch's training and validation loss, accuracy and F1 to the history."""
+    for history_key, metric_key in (("losses", "loss"), ("accuracies", "accuracy"), ("f1s", "f1")):
+        history_metrics[history_key]["training"].append(train_metrics[metric_key])
+        history_metrics[history_key]["validation"].append(val_metrics[metric_key])
+
+
+def save_run_checkpoint(run, path):
+    """Save the run's model, config, class names and history to path."""
+    save_checkpoint(
+        path=path,
+        model=run.model,
+        cfg=run.cfg,
+        class_names=run.class_names,
+        history_metrics=run.history_metrics,
+    )
+
+
+def save_best_checkpoint_if_improved(run, validation_loss):
+    """Save the best checkpoint whenever validation loss reaches a new low."""
+    # Any new low earns a checkpoint. Only a drop greater than min_delta resets early-stopping patience.
+    if not validation_loss < run.best_validation_loss:
+        return
+    run.best_validation_loss = validation_loss
+    run.best_checkpoint_pending = True
+    save_run_checkpoint(run, run.best_checkpoint_path)
+    run.best_checkpoint_pending = False
+
+
+def log_epoch(logger, epoch_number, train_metrics, val_metrics, class_names):
+    """Report this epoch's metrics and validation confusion matrix to ClearML."""
+    log_epoch_metrics(
+        logger=logger,
+        epoch=epoch_number,
+        training_metrics=train_metrics,
+        validation_metrics={
+            name: value
+            for name, value in val_metrics.items()
+            if name != "confusion-matrix"
+        },
+    )
+    log_confusion_matrix(
+        logger=logger,
+        epoch=epoch_number,
+        matrix=val_metrics["confusion-matrix"],
+        class_names=class_names,
+    )
+
+
+def save_periodic_checkpoint(run, epoch_number):
+    """Save a numbered checkpoint and try to upload it; a failed upload is logged, not raised."""
+    epoch_checkpoint_path = run.checkpoint_path.with_name(
+        f"{run.checkpoint_path.stem}_epoch_{epoch_number}.pt"
+    )
+    save_run_checkpoint(run, epoch_checkpoint_path)
+    print(f"Saved checkpoint to {epoch_checkpoint_path}")
+    try:
+        upload_checkpoint(run.task, epoch_checkpoint_path, f"checkpoint_epoch_{epoch_number}")
+    except Exception:
+        LOGGER.exception(
+            "Could not upload periodic checkpoint for epoch %s; local checkpoint saved to %s",
+            epoch_number,
+            epoch_checkpoint_path,
+        )
+
+
+def print_epoch_summary(epoch_number, train_metrics, val_metrics):
+    """Print this epoch's training and validation loss, accuracy and F1."""
+    print(
+        f"Epoch {epoch_number}: "
+        f"train loss {train_metrics['loss']:.3f}, train acc {train_metrics['accuracy']:.3f}, train f1 {train_metrics['f1']:.3f} | "
+        f"val loss {val_metrics['loss']:.3f}, val acc {val_metrics['accuracy']:.3f}, val f1 {val_metrics['f1']:.3f}"
+    )
+
+
+def should_stop_early(early_stopping, validation_loss, epoch_number, logger):
+    """Return True, after reporting the stop, when early stopping says training should end."""
+    if early_stopping is None or not early_stopping.step(validation_loss):
+        return False
+    print(f"Stopped early after epoch {epoch_number}: no improvement for {early_stopping.patience} epochs")
+    logger.report_single_value("stopped_epoch", epoch_number)
+    return True
+
+
 def main(config_path, responsible, run_type, issue_id, checkpoint_interval=DEFAULT_CHECKPOINT_INTERVAL):
     """
     Create a ClearML task and train a model using the config at config_path.
@@ -355,94 +453,18 @@ def main(config_path, responsible, run_type, issue_id, checkpoint_interval=DEFAU
         run.history_metrics = empty_history()
         criterion = nn.CrossEntropyLoss()
         set_checkpoint_paths(run)
-        best_validation_loss = float("inf")
-        patience = run.cfg["train"]["patience"]
         early_stopping = make_early_stopping(run.cfg["train"])
 
-        for epoch in range(run.cfg["train"]["epochs"]):
-            train_epoch_metrics = train_one_epoch(run.model, train_loader, criterion, optimizer, device)
-            val_epoch_metrics = calculate_metrics_per_loader(
-                model=run.model,
-                loader=val_loader,
-                device=device,
-                class_names=run.class_names,
-                criterion=criterion,                # triggers loss calculation
-                metrics_list=["accuracy", "f1", "confusion-matrix"]     # + the indicated metrics
-            )
-
-            run.history_metrics["losses"]["training"].append(train_epoch_metrics["loss"])
-            run.history_metrics["accuracies"]["training"].append(train_epoch_metrics["accuracy"])
-            run.history_metrics["f1s"]["training"].append(train_epoch_metrics["f1"])
-            run.history_metrics["losses"]["validation"].append(val_epoch_metrics["loss"])
-            run.history_metrics["accuracies"]["validation"].append(val_epoch_metrics["accuracy"])
-            run.history_metrics["f1s"]["validation"].append(val_epoch_metrics["f1"])
-
-            # Any new low earns a checkpoint. Only a drop greater than min_delta resets early-stopping patience.
-            best_checkpoint_improved = val_epoch_metrics["loss"] < best_validation_loss
-            if best_checkpoint_improved:
-                best_validation_loss = val_epoch_metrics["loss"]
-                run.best_checkpoint_pending = True
-                save_checkpoint(
-                    path=run.best_checkpoint_path,
-                    model=run.model,
-                    cfg=run.cfg,
-                    class_names=run.class_names,
-                    history_metrics=run.history_metrics,
-                )
-                run.best_checkpoint_pending = False
-
-            log_epoch_metrics(
-                logger=logger,
-                epoch=epoch + 1,
-                training_metrics=train_epoch_metrics,
-                validation_metrics={
-                    name: value
-                    for name, value in val_epoch_metrics.items()
-                    if name != "confusion-matrix"
-                },
-            )
-            log_confusion_matrix(
-                logger=logger,
-                epoch=epoch + 1,
-                matrix=val_epoch_metrics["confusion-matrix"],
-                class_names=run.class_names,
-            )
-
-            if (epoch + 1) % checkpoint_interval == 0:
-                epoch_checkpoint_path = run.checkpoint_path.with_name(
-                    f"{run.checkpoint_path.stem}_epoch_{epoch + 1}.pt"
-                )
-                save_checkpoint(
-                    path=epoch_checkpoint_path,
-                    model=run.model,
-                    cfg=run.cfg,
-                    class_names=run.class_names,
-                    history_metrics=run.history_metrics,
-                )
-                print(f"Saved checkpoint to {epoch_checkpoint_path}")
-                try:
-                    upload_checkpoint(
-                        run.task,
-                        epoch_checkpoint_path,
-                        f"checkpoint_epoch_{epoch + 1}",
-                    )
-                except Exception:
-                    LOGGER.exception(
-                        "Could not upload periodic checkpoint for epoch %s; "
-                        "local checkpoint saved to %s",
-                        epoch + 1,
-                        epoch_checkpoint_path,
-                    )
-
-            print(
-                    f"Epoch {epoch + 1}: "
-                    f"train loss {train_epoch_metrics['loss']:.3f}, train acc {train_epoch_metrics['accuracy']:.3f}, train f1 {train_epoch_metrics['f1']:.3f} | "
-                    f"val loss {val_epoch_metrics['loss']:.3f}, val acc {val_epoch_metrics['accuracy']:.3f}, val f1 {val_epoch_metrics['f1']:.3f}"
-                )
-
-            if early_stopping is not None and early_stopping.step(val_epoch_metrics["loss"]):
-                print(f"Stopped early after epoch {epoch + 1}: no improvement for {patience} epochs")
-                logger.report_single_value("stopped_epoch", epoch + 1)
+        for epoch_number in range(1, run.cfg["train"]["epochs"] + 1):
+            train_metrics = train_one_epoch(run.model, train_loader, criterion, optimizer, device)
+            val_metrics = validate(run, val_loader, criterion, device)
+            record_epoch(run.history_metrics, train_metrics, val_metrics)
+            save_best_checkpoint_if_improved(run, val_metrics["loss"])
+            log_epoch(logger, epoch_number, train_metrics, val_metrics, run.class_names)
+            if epoch_number % checkpoint_interval == 0:
+                save_periodic_checkpoint(run, epoch_number)
+            print_epoch_summary(epoch_number, train_metrics, val_metrics)
+            if should_stop_early(early_stopping, val_metrics["loss"], epoch_number, logger):
                 break
 
         save_checkpoint(
