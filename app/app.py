@@ -186,7 +186,8 @@ def build_ui(classifier, model_names=None, default_model=None):
     # The built-in Clear only resets the Dataset's selected index, so also hide the examples
     clear_button = next(
         b for b in demo.blocks.values()
-        if isinstance(b, gr.ClearButton))
+        if isinstance(b, gr.ClearButton)
+    )
 
     with demo:
         clear_button.click(lambda: gr.update(samples=[], visible=False), outputs=examples_dataset)

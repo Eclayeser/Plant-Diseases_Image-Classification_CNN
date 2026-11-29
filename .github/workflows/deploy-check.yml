@@ -31,7 +31,7 @@ jobs:
             echo "torch must not be in requirements-deploy.txt"
             exit 1
           fi
-      - name: Fetch model from ClearML using model ID in model.lock.json
+      - name: Fetch models from ClearML using model IDs in model.lock.json
         run: python -m scripts.fetch_models_from_clearml
       - name: Fetch class example images using dataset ID in class_examples.lock.json
         run: python -m scripts.fetch_class_examples_from_clearml
