@@ -24,6 +24,9 @@ def test_load_three_models(tmp_path):
 @pytest.mark.parametrize("models, error", [
     ([MODELS[0], {**MODELS[1], "name": "Model 1"}], "duplicate"),
     ([MODELS[1]], "default"),
+    ([], "non-empty list"),
+    ({}, "non-empty list"),
+    (["invalid"], "each model must be an object"),
 ])
 
 def test_invalid_registry(tmp_path, models, error):
