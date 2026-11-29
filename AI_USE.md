@@ -562,3 +562,8 @@ Approximate share of AI-generated code: 60%.
 
 - Claude helped plan the structure and drafted the text from our results and the lecture material. I decided the final thresholds and what to include, and reviewed the text over several rounds of revisions.
 - Approximate share of AI-generated text: 70%
+
+## documents/model_card.md (SGP-83, Illia Putintsev)
+
+- Claude drafted the text and the tables from our evaluation reports, experiment write-ups and the lecture material. I set the direction for the structure and content, reviewed, revised and rewrote part of the text.
+- Approximate share of AI-generated text: 70%
