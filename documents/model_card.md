@@ -8,7 +8,7 @@ This card describes the three image classifiers behind the Plant Disease Classif
 
 | | Wider+Deeper CNN | Wider CNN | ResNet18 |
 |---|---|---|---|
-| Architecture | 4 blocks of 3x3 convolution, ReLU and 2x2 max pooling (32, 64, 128 and 256 channels), then one linear layer | 3 such blocks (32, 64 and 128 channels), then one linear layer | torchvision ResNet18 with the last layer replaced by a 39-class layer |
+| Architecture | 4 blocks of 3x3 convolution, ReLU and 2x2 max pooling (32, 64, 128 and 256 channels), then one linear layer | 3 blocks of 3x3 convolution, ReLU and 2x2 max pooling (32, 64 and 128 channels), then one linear layer | torchvision ResNet18 with the last layer replaced by a 39-class layer |
 | Parameters | 1,027,431 | 1,371,239 | about 11.2 million |
 | Starting weights | random (trained from scratch) | random (trained from scratch) | ImageNet, then all layers fine-tuned |
 | Normalisation | PlantVillage mean and standard deviation | PlantVillage mean and standard deviation | ImageNet mean and standard deviation |
