@@ -613,5 +613,5 @@ Approximate share of AI-generated code: 60%.
 
 ## app/app.py, tests/test_app.py (SGP-99, Illia Putintsev)
 
-- Claude suggested the threshold of 0.5 and wrote suggested the code changes and wrote the tests. I changed the warning text and tested locally.
+- Claude suggested the threshold of 0.5 and suggested the code changes and wrote the tests. I changed the warning text and tested locally.
 - Approximate share of AI-generated code: 60%
