@@ -1,3 +1,5 @@
+"""Download the pinned ONNX model and its metadata for deployment."""
+
 import json
 import shutil
 

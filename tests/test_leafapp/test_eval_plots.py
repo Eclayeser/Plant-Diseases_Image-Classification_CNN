@@ -1,5 +1,8 @@
+"""Check evaluation figures and image preparation for plotting."""
+
 import matplotlib.pyplot as plt
 import torch
+from PIL import Image
 from torchvision import transforms
 from leafapp import eval_plots
 from leafapp.data import PLANT_VILLAGE_MEAN, PLANT_VILLAGE_STD
@@ -7,6 +10,7 @@ from leafapp.eval_plots import (
     prepare_image_for_plotting,
     plot_and_save_misclassified_grid,
     plot_and_save_training_curve,
+    plot_and_save_corruption_examples,
 )
 from tests.shared_helpers import FAKE_CLASS_NAMES
 
@@ -68,3 +72,12 @@ def test_training_curve_saves_nothing_when_every_metric_is_excluded(tmp_path):
     plot_and_save_training_curve(HISTORY, plot_path, exclude_metrics=["loss", "accuracy"])
 
     assert not plot_path.exists(), "Should not save an empty figure"
+
+
+def test_corruption_examples_saves_a_grid(tmp_path):
+    image = Image.new("RGB", (64, 64), color=(60, 160, 40))
+    plot_path = tmp_path / "corruptions.png"
+
+    plot_and_save_corruption_examples(image, plot_path, image_size=32)
+
+    assert plot_path.is_file(), "The corruption grid should be saved"

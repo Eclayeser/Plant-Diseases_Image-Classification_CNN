@@ -37,6 +37,8 @@ The ClearML links need access to Pumpkin Jr's workspace. The live app runs the m
 | Document | What it contains |
 |---|---|
 | [`documents/architecture.md`](documents/architecture.md) | Architecture diagram, repository layout and how the components connect |
+| [`documents/data_card.md`](documents/data_card.md) | Data card: dataset source, licence, class distribution, split sizes, preprocessing and known limitations |
+| [`notebooks/eda.ipynb`](notebooks/eda.ipynb) | Exploratory data analysis: class counts and split shares |
 | [`documents/testing.md`](documents/testing.md) | Test strategy: what is tested at which level and why |
 | [`documents/experiments/`](documents/experiments/) | One write-up per experiment, named by Linear issue, with results and ClearML links |
 | [`documents/meetings/`](documents/meetings/) | Summaries of the team meetings |
@@ -155,6 +157,7 @@ python train.py --config configs/prototype.yaml --responsible "<your name>"
 
 - `--save-interval` (default 5) sets how often a checkpoint is saved. The best (lowest validation loss) and final checkpoints are always saved to `outputs/models/` and uploaded to ClearML.
 - Useful config options: `normalize` (`false`, `imagenet` or `plant_village`), `augment` (on by default), `patience` and `min_delta` for early stopping, `optimizer` (`AdamW` by default).
+- To reproduce the PlantVillage normalisation statistics, run `python -m scripts.compute_norm_stats` from the repository root.
 - Same-seed runs gave identical results in our GPU tests (`cudnn.deterministic` is on), but results may differ across hardware and PyTorch/CUDA versions.
 
 ## Evaluate a trained model
@@ -194,7 +197,8 @@ See [`documents/testing.md`](documents/testing.md) for what is tested at each le
 ## Deployment
 
 There are two ways to run the app. Both serve `app/app.py` with the same ONNX
-model, which is pinned in `deployment/model.lock.json` and downloaded from
+model, pinned in `deployment/model.lock.json`, and the same example images,
+pinned in `deployment/class_examples.lock.json`. Both are downloaded from
 ClearML. Both need ClearML credentials (see [Running ClearML](#running-clearml)).
 
 ### Option 1: Local
@@ -213,7 +217,7 @@ bash deployment/setup_and_run.sh
 bash deployment/run_local.sh
 ```
 
-Each run downloads the pinned model, then starts the app. For more detail, see
+Each run downloads the pinned model and example images, then starts the app. For more detail, see
 the [Local Deployment Guide](deployment/LOCAL_DEPLOYMENT.md).
 
 ### Option 2: Cloud on Render 
@@ -225,7 +229,7 @@ Live at: https://plant-disease-classifier-4r08.onrender.com
   `render.yaml`. Merges that only change Markdown files, `documents/`,
   `configs/` or `tests/` don't redeploy.
 - Render installs `requirements-deploy.txt` (no torch), downloads the pinned
-  model and runs `python -m app.app`. The configuration is in `render.yaml`.
+  model and example images and runs `python -m app.app`. The configuration is in `render.yaml`.
 - If a build fails, the previous version stays live.
 - On the free tier, the app sleeps after 15 minutes without visitors, and the
   first visit after that takes about a minute.

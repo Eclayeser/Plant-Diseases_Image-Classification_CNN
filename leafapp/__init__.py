@@ -1,1 +1,1 @@
-# Marks leafapp as the shared Python package for the project.
+"""Shared data, modelling and inference tools for plant disease classification."""

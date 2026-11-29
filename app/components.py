@@ -1,3 +1,5 @@
+"""Handle unreadable uploads in the Gradio image input."""
+
 import gradio as gr
 from PIL import Image
 

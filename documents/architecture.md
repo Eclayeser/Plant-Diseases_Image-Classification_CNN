@@ -16,7 +16,7 @@ Explains the project structure and how its components connect.
 | `configs/` | YAML configs for training runs (data processing, model type and hyperparameters). |
 | `train.py` | Entry point for training a model from a config. |
 | `evaluate.py` | Entry point for evaluating a checkpoint (local or from a ClearML task). |
-| `scripts/` | Supporting scripts: ONNX export, model download, example images. |
+| `scripts/` | ONNX export, model download, gallery images and training-set normalisation statistics (`compute_norm_stats.py`). |
 | `app/` | Gradio UI that serves predictions from the deployed ONNX model. |
 | `deployment/` | `model.lock.json` (ClearML ID of the model to deploy) and the scripts for running the app locally. The downloaded model goes into `deployment/model/` (git-ignored). |
 | `render.yaml` | Render service configuration for the cloud deployment. |
@@ -39,7 +39,7 @@ How the files group into functional parts. Each module's docstrings describe the
 | **Data pipeline** | `leafapp/data.py`, `leafapp/labels.py` | Loads PlantVillage, splits it into train/validation/test and builds the data loaders. |
 | **Models** | `leafapp/models/`, `leafapp/model_constructor.py` | `BasicCNN`, `RegularisedCNN` and ResNet18, built from the `model` section of a config. |
 | **Training** | `train.py`, `leafapp/optimizer_constructor.py`, `leafapp/early_stopping.py`, `leafapp/checkpoints.py` | Training loop, optimiser, early stopping and checkpoint saving/loading. |
-| **Evaluation** | `evaluate.py`, `leafapp/eval_functions.py` | Metrics, plots and the text report for a checkpoint. |
+| **Evaluation** | `evaluate.py`, `leafapp/eval_functions.py`, `leafapp/eval_plots.py` | `evaluate.py` coordinates the run and builds the report. `eval_functions.py` computes metrics and collects misclassified examples. `eval_plots.py` produces the figures. |
 | **Experiment tracking** | `leafapp/tracking.py` | ClearML helpers for logging runs and storing checkpoints and models. |
 | **Inference** | `leafapp/predict.py` | Runs the exported ONNX model on an image (no torch). |
 | **Web app** | `app/` | Gradio interface showing the top 5 predictions. |
