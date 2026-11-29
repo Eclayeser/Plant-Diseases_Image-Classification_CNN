@@ -29,6 +29,8 @@ def download_model(model_id, destination):
 
 
 def main():
+    """Download the ClearML models registered in model.lock.json."""
+
     registry = load_model_registry(LOCK_FILE)
     models = registry["models"]
 
@@ -39,8 +41,8 @@ def main():
         )
         return
 
-    for index, model in enumerate(models):
-        destination = MODEL_DIR / f"model_{index}"
+    for model in models:
+        destination = MODEL_DIR / model["model_id"]
 
         download_model(
             model["model_id"],

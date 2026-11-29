@@ -166,7 +166,7 @@ def setup_multi_model_deployment(tmp_path, monkeypatch):
     ]
 
     for i in range(3):
-        folder = model_root / f"model_{i}"
+        folder = model_root / f"model-{i}"
         folder.mkdir(parents=True)
 
         for name in ("model.onnx", "labels.json", "model_config.json"):
@@ -218,19 +218,19 @@ def test_multi_model_interfaces(tmp_path, monkeypatch):
 
     image = Image.new("RGB", (32, 32), "green")
 
-    assert "Tomato - model 1" in single.fn(image, "Model 2")[0]
-    assert "Tomato - model 0" in single.fn(image, "Model 1")[0]
+    assert "Tomato - model-1" in single.fn(image, "Model 2")[0]
+    assert "Tomato - model-0" in single.fn(image, "Model 1")[0]
 
     path = save_leaf_image(tmp_path, "leaf.jpg")
 
     assert batch.fn([str(path)], "Model 3") == [
-        ["leaf.jpg", "Tomato - model 2", "100.0%"]
+        ["leaf.jpg", "Tomato - model-2", "100.0%"]
     ]
 
     assert loaded == [
-        model_root / "model_1",
-        model_root / "model_0",
-        model_root / "model_2",
+        model_root / "model-1",
+        model_root / "model-0",
+        model_root / "model-2",
     ]
 
 
@@ -238,7 +238,7 @@ def test_missing_registered_model(tmp_path, monkeypatch):
     from app.app import build_deployed_interfaces
 
     model_root = setup_multi_model_deployment(tmp_path, monkeypatch)
-    (model_root / "model_2" / "model.onnx").unlink()
+    (model_root / "model-2" / "model.onnx").unlink()
 
     with pytest.raises(FileNotFoundError, match="fetch_model_from_clearml"):
         build_deployed_interfaces()

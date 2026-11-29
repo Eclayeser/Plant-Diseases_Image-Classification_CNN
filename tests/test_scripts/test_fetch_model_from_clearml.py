@@ -40,8 +40,8 @@ def test_download_configured_models(tmp_path, monkeypatch, count):
 
     assert downloaded == model_ids
 
-    for i, model_id in enumerate(model_ids):
-        folder = destination if count == 1 else destination / f"model_{i}"
+    for model_id in model_ids:
+        folder = destination if count == 1 else destination / model_id
 
         for name in files:
             assert (folder / name).read_text() == model_id

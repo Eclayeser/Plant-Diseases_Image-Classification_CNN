@@ -235,8 +235,8 @@ def build_deployed_interfaces():
         return build_ui(classifier), build_batch_ui(classifier)
 
     model_dirs = {
-        model["name"]: MODEL_DIR / f"model_{index}"
-        for index, model in enumerate(models)
+        model["name"]: MODEL_DIR / model["model_id"]
+        for model in models
     }
     for model_dir in model_dirs.values():
         for file_name in (MODEL_FILE, LABELS_FILE, MODEL_CONFIG_FILE):
