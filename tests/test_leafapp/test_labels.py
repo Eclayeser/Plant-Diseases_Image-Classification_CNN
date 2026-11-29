@@ -1,3 +1,5 @@
+"""Check how dataset labels are formatted for display."""
+
 from leafapp.labels import format_class_name
 
 

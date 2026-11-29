@@ -1,3 +1,5 @@
+"""Check which training split and transforms supply the normalisation statistics."""
+
 from unittest.mock import Mock
 
 import torch
