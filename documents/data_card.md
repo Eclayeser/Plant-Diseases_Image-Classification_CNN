@@ -87,5 +87,11 @@ The notebook plots the four shares per class and checks that the largest train/v
   saturation jitter of up to 20%. Validation and test images are resized and
   tensor-converted without augmentation. Normalization, when configured, is
   applied consistently to all partitions.
-  
+
 ## Known limitations
+
+- PlantVillage images are collected under controlled conditions, often with a single leaf against a plain background. This differs from field photos with varied lighting, clutter, multiple leaves and different cameras; held-out performance on this dataset does not establish field performance.
+- The 39 labels and their quality are inherited from the source; this project does not independently verify each disease diagnosis.
+- Class imbalance means overall accuracy can conceal weaker performance on less represented classes. Per-class metrics should be considered alongside aggregate metrics.
+- The split is stratified by image label, not grouped by plant or acquisition session. The project has not audited the source for duplicate or near-duplicate images across partitions.
+- The source and its label distribution may change upstream; the counts in this card describe the most recent observed snapshot (29/11/2026).
