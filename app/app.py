@@ -204,6 +204,7 @@ def wire_single_flagging(demo, examples_dataset, prediction_output):
             fn=lambda prediction: flag_single_prediction(prediction, flagger),
             inputs=prediction_output,
             outputs=None,
+            trigger_mode="once",
             api_visibility="private",
         )
 
@@ -305,6 +306,7 @@ def wire_batch_flagging(demo, model_output):
             fn=lambda rows, row, model: flag_batch_row(rows, row, flagger, model),
             inputs=[demo.output_components[0], row_number, model_output],
             outputs=None,
+            trigger_mode="once",
             api_visibility="private",
         )
 
