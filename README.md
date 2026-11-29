@@ -207,20 +207,43 @@ Live at: *(URL added once the Render service is created)*
 
 ### Changing the deployed model
 
-1. Export a training task's `best_checkpoint` and try it locally:
+1. Export a training task's `best_checkpoint` into a separate
+   local preview directory:
+
    ```bash
-   python -m scripts.export_onnx --task-id <training task ID>
+   python -m scripts.export_onnx --task-id <training task ID> --out deployment/model/local-preview
+   ```
+
+2. Test the exported model locally using the single-image interface:
+
+   ```bash
+   python -c 'from pathlib import Path; from app.app import build_ui, APP_CSS; from leafapp.predict import LeafClassifier; build_ui(LeafClassifier.from_dir(Path("deployment/model/local-preview"))).launch(css=APP_CSS, server_port=8080)'
+   ```
+
+3. Upload the model to ClearML:
+
+   ```bash
+   python -m scripts.export_onnx --task-id <training task ID> --upload --responsible "<your name>" --out deployment/model/local-preview
+   ```
+
+4. Update the corresponding model entry in
+   `deployment/model.lock.json` with the published model ID.
+   The top-level `model_id` identifies the default model.
+
+5. Download and test the registered models:
+
+   ```bash
+   python -m scripts.fetch_model_from_clearml
    python -m app.app
    ```
-2. Upload it to the ClearML Models tab.
-   ```bash
-   python -m scripts.export_onnx --task-id <training task ID> --upload --responsible "<your name>"
-   ```
-3. Put the printed model ID in `deployment/model.lock.json`, then open a PR and
-   merge it to `main`.
 
-To roll back, set the previous model ID (from the git history of
-`model.lock.json`) and merge to `main`.
+6. Open a PR following the existing deployment workflow.
+
+Models are stored under `deployment/model/<model_id>/`,
+so changing their order in the lock file does not affect
+which model is loaded.
+
+To roll back, restore the previous model lock configuration.
 
 ### Example images (SGP-64, SGP-72)
 
