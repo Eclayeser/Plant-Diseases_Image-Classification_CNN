@@ -80,13 +80,14 @@ def test_predict_without_image():
     assert classifier.calls == []
 
 
-def run_app_main(monkeypatch):
+def run_app_main(monkeypatch, args=()):
     """Run app/app.py the way `python -m app.app` does.
 
     app.app is imported above, so it's removed from sys.modules first, or
     runpy warns about running a module that is already imported.
     """
     monkeypatch.delitem(sys.modules, "app.app", raising=False)
+    monkeypatch.setattr(sys, "argv", ["app.app", *args])
     runpy.run_module("app.app", run_name="__main__")
 
 
@@ -567,3 +568,22 @@ def test_model_selector_rejects_invalid_configuration(models, default, error):
     from app.app import build_model_selector
     with pytest.raises(ValueError, match=error):
         build_model_selector(models, default)
+
+def test_main_previews_local_model(tmp_path, monkeypatch):
+    preview_dir = tmp_path / "local-preview"
+    preview_dir.mkdir()
+    loaded = []
+    launched = {}
+
+    def fake_from_dir(cls, path):
+        loaded.append(path)
+        return FakeClassifier(PREDICTIONS)
+
+    monkeypatch.setattr(leafapp.config, "ROOT", tmp_path)
+    monkeypatch.setattr(LeafClassifier, "from_dir", classmethod(fake_from_dir))
+    monkeypatch.setattr(gr.Blocks, "launch", lambda self, **kwargs: launched.update(kwargs, demo=self))
+
+    run_app_main(monkeypatch, ["--model-dir", str(preview_dir)])
+
+    assert loaded == [preview_dir]
+    assert isinstance(launched["demo"], gr.TabbedInterface)

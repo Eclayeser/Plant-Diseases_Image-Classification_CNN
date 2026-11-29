@@ -1,5 +1,6 @@
 """Build and launch the Gradio interface for single and batch leaf predictions."""
 
+import argparse
 import os
 from pathlib import Path
 import gradio as gr
@@ -162,7 +163,7 @@ def build_ui(classifier, model_names=None, default_model=None):
         selector = build_model_selector(model_names, default_model)
         inputs = [image_input, selector]
         predict_fn = predict_selected
-        
+
     examples_dataset = gr.Dataset(
         components=["image"],
         samples=[],
@@ -224,8 +225,11 @@ def build_batch_ui(classifier, model_names=None, default_model=None):
     )
 
 
-def build_deployed_interfaces():
-    """Construct both tabs using the same deployed classifier or model manager."""
+def build_deployed_interfaces(model_dir=None):
+    """Construct both tabs using the same classifier or model manager."""
+    if model_dir is not None:
+        classifier = LeafClassifier.from_dir(model_dir)
+        return build_ui(classifier), build_batch_ui(classifier)
     registry = load_model_registry(ROOT / "deployment" / "model.lock.json")
     models = registry["models"]
     if len(models) == 1:
@@ -257,19 +261,22 @@ def build_deployed_interfaces():
     )
 
 
-def build_deployed_ui():
+def build_deployed_ui(model_dir=None):
     """Build the complete application with both prediction tabs."""
     demo = gr.TabbedInterface(
-        list(build_deployed_interfaces()),
+        list(build_deployed_interfaces(model_dir)),
         tab_names=["Single image", "Batch prediction"],
     )
     demo.title = APP_TITLE  # browser tab title, otherwise it says "Gradio"
     demo.delete_cache = UPLOAD_CLEANUP  # TabbedInterface does not take this setting from its tabs
     return demo
 
-
 if __name__ == "__main__":
-    demo = build_deployed_ui()
+    parser = argparse.ArgumentParser(description="Launch the plant disease classification app.")
+    parser.add_argument("--model-dir", type=Path, default=None, help="Preview a local exported model instead of the deployed registry.")
+    args = parser.parse_args()
+
+    demo = build_deployed_ui(args.model_dir)
     demo.launch(
         server_port=int(os.getenv("PORT", 8080)),
         max_file_size="10mb",
