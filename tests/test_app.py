@@ -516,3 +516,14 @@ def test_display_name():
     """Classes get readable names and the background class says "No leaf found"."""
     assert display_name("Tomato___Leaf_Mold") == "Tomato - Leaf Mold"
     assert display_name("Background_without_leaves") == "No leaf found"
+
+def test_gallery_does_not_override_selected_model():
+    demo = build_ui(
+        FakeClassifier(PREDICTIONS),
+        model_names=["Wider+Deeper", "ResNet18"],
+        default_model="Wider+Deeper",
+    )
+
+    handler = demo.examples_handler
+    assert handler.inputs_with_examples == [demo.input_components[0]]
+    assert all(len(example) == 1 for example in handler.examples)
