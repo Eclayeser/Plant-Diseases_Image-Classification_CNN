@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import gradio as gr
 from PIL import Image
-from app.components import LeafImage, IMAGE_READ_ERRORS, PredictionFlagger, PredictionInterface
+from app.components import LeafImage, IMAGE_READ_ERRORS, PredictionFlagger
 from leafapp.config import MODEL_DIR
 from leafapp.labels import format_class_name
 from leafapp.predict import LeafClassifier
@@ -95,6 +95,12 @@ def predict_batch(classifier, files):
 
     return rows
 
+def flag_single_prediction(prediction, flagger):
+    """Report the current single-image prediction."""
+    flagger.flag(
+        [prediction],
+        flag_option="Incorrect prediction",
+    )
 
 def build_ui(classifier):
     """Build the Gradio interface"""
@@ -126,22 +132,31 @@ def build_ui(classifier):
         render=False,
     )
 
-    demo = PredictionInterface(
+    demo = gr.Interface(
         fn=predict,
         inputs=LeafImage(type="pil", label="Upload a leaf image"),
         outputs=[gr.HTML(label="Top 5 Predictions"), examples_dataset],
         description=f"Upload a plant leaf image to identify its disease, or pick one from the gallery below. {DISCLAIMER}",
         examples=[[str(path)] for path in sorted(GALLERY_DIR.glob("*.jpg"))],
         api_name="predict",
-        flagging_options=["incorrect prediction"],
-        flagging_callback=PredictionFlagger(),
-        **{**SHARED_SETTINGS, "flagging_mode": "manual"},
+        **SHARED_SETTINGS,
     )
 
     # The built-in Clear only resets the Dataset's selected index, so also hide the examples
     clear_button = next(b for b in demo.blocks.values() if isinstance(b, gr.ClearButton))
+    flagger = PredictionFlagger()
+    flagger.setup([gr.Textbox(label="Prediction", render=False)], ".gradio/flagged/single")
+
     with demo:
         clear_button.click(lambda: gr.update(samples=[], visible=False), outputs=examples_dataset)
+
+        flag_button = gr.Button("Flag incorrect prediction")
+        flag_button.click(
+            fn=lambda prediction: flag_single_prediction(prediction, flagger),
+            inputs=demo.output_components[0],
+            outputs=None,
+            api_visibility="private",
+        )
 
     return demo
 

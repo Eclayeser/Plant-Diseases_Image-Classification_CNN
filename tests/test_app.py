@@ -482,3 +482,17 @@ def test_reject_invalid_batch_flag(rows, row_number):
     with pytest.raises(gr.Error):
         flag_batch_row(rows, row_number, flagger)
     flagger.flag.assert_not_called()
+
+def test_flag_single_prediction():
+    from app.app import flag_single_prediction
+    from unittest.mock import Mock
+
+    flagger = Mock()
+    prediction = "Tomato - healthy: 95.0%"
+
+    flag_single_prediction(prediction, flagger)
+
+    flagger.flag.assert_called_once_with(
+        [prediction],
+        flag_option="Incorrect prediction",
+    )
