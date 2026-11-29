@@ -596,4 +596,3 @@ Approximate share of AI-generated code: 60%.
 - AI assisted with regression tests and debugging.
 - I manually verified single-image flagging and ran the automated tests.
 - Approximate share of AI-generated code: 30%
-

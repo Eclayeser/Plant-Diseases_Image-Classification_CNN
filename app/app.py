@@ -135,7 +135,7 @@ def build_ui(classifier):
             return (NO_LEAF_MESSAGE + chart, gr.update(samples=[], visible=False), prediction_text)
         examples_for_predicted_folder = EXAMPLES_FOR_PREDICTED_DIR / top_class
         example_pictures = [[str(path)] for path in sorted(examples_for_predicted_folder.glob("*.jpg"))]
-        
+
         return (chart, gr.update(samples=example_pictures, visible=bool(example_pictures), label=f"Examples of {format_class_name(top_class)}",), prediction_text)
 
     examples_dataset = gr.Dataset(
@@ -153,7 +153,7 @@ def build_ui(classifier):
         fn=predict,
         inputs=[LeafImage(type="pil", label="Upload a leaf image"), prediction_state],
         outputs=[gr.HTML(label="Top 5 Predictions"), examples_dataset, prediction_state],
-        description=f"Upload a plant leaf image to identify its disease, or pick one from the gallery below. {DISCLAIMER}",        
+        description=f"Upload a plant leaf image to identify its disease, or pick one from the gallery below. {DISCLAIMER}",
         examples=[[str(path)] for path in sorted(GALLERY_DIR.glob("*.jpg"))],
         cache_examples=False,
         api_name="predict",
