@@ -162,7 +162,7 @@ def build_ui(classifier):
             queue=False,
             api_visibility="private",
         )
-        
+
         flag_button.click(
             fn=lambda prediction: flag_single_prediction(prediction, flagger),
             inputs=demo.output_components[0],
@@ -171,6 +171,11 @@ def build_ui(classifier):
         )
 
     return demo
+
+def batch_flag_visibility(rows):
+    """Show flagging controls when at least one valid prediction exists."""
+    has_prediction = any(confidence for _, _, confidence in (rows or []))
+    return gr.update(visible=has_prediction)
 
 def flag_batch_row(rows, row_number, flagger):
     """Report an individual prediction from the batch table."""
@@ -210,9 +215,17 @@ def build_batch_ui(classifier):
     flagger = PredictionFlagger()
     flagger.setup([gr.Textbox(label="Prediction", render=False)], ".gradio/flagged/batch")
     with demo:
-        with gr.Row():
+        with gr.Row(visible=False) as flag_controls:
             row_number = gr.Number(label="Row to flag", precision=0, minimum=1)
             flag_button = gr.Button("Flag incorrect prediction")
+
+        demo.output_components[0].change(
+            fn=batch_flag_visibility,
+            inputs=demo.output_components[0],
+            outputs=flag_controls,
+            queue=False,
+            api_visibility="private",
+        )
 
         flag_button.click(
             fn=lambda rows, row: flag_batch_row(rows, row, flagger),

@@ -502,3 +502,12 @@ def test_flag_single_prediction():
 def test_single_flag_visibility(prediction, visible):
     from app.app import single_flag_visibility
     assert single_flag_visibility(prediction)["visible"] == visible
+
+@pytest.mark.parametrize("rows, visible", [(None, False), ([], False),
+    ([["broken.jpg", "Couldn't read this file", ""]], False),
+    ([["leaf.jpg", "Tomato - healthy", "95.0%"]], True),
+])
+
+def test_batch_flag_visibility(rows, visible):
+    from app.app import batch_flag_visibility
+    assert batch_flag_visibility(rows)["visible"] == visible
