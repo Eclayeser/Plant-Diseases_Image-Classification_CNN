@@ -563,3 +563,8 @@ Approximate share of AI-generated code: 60%.
 - I collected the team details and the Render URL, checked the model and task IDs against the experiment write-ups and the ClearML Models tab, and tested every ClearML link.
 - I reviewed the README myself, identified and fixed several issues, and checked that it met the submission requirements.
 - Approximate share of AI-generated text: 40%
+
+## documents/requirements_and_success_criteria.md (SGP-89, Illia Putintsev)
+
+- Claude helped plan the structure and drafted the text from our results and the lecture material. I decided the final thresholds and what to include, and reviewed the text over several rounds of revisions.
+- Approximate share of AI-generated text: 70%
