@@ -188,6 +188,51 @@ def find_misclassified_examples(model, loader, device, confused_pairs, class_nam
     )
 
 
+def make_run_name(checkpoint_name, data_type):
+    """Return a unique, timestamped name for this evaluation's output files."""
+    return f"{checkpoint_name}_{data_type}_{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}"
+
+
+def save_plots(run_name, history_metrics, metrics, class_names, misclassified, config):
+    """Save the training curve, confusion matrix and misclassified grid, and return their paths."""
+    plot_paths = {
+        "curve_path": DIAGRAMS_DIR / f"{run_name}_training_curve.png",
+        "matrix_path": DIAGRAMS_DIR / f"{run_name}_confusion_matrix.png",
+        "grid_path": DIAGRAMS_DIR / f"{run_name}_misclassified_grid.png",
+    }
+    stats = get_normalization_stats(config["data"].get("normalize", False))
+    mean, std = stats if stats is not None else (None, None)
+
+    plot_and_save_training_curve(history_metrics, plot_paths["curve_path"])
+    plot_and_save_confusion_matrix(metrics["confusion-matrix"], class_names, plot_paths["matrix_path"])
+    plot_and_save_misclassified_grid(
+        misclassified=misclassified,
+        class_names=class_names,
+        plot_path=plot_paths["grid_path"],
+        mean=mean,
+        std=std,
+    )
+    return plot_paths
+
+
+def write_report(run_name, checkpoint_path, data_type, metrics, confused_pairs, plot_paths):
+    """Save the text report locally and return its path."""
+    report_path = REPORTS_DIR / f"{run_name}_report.txt"
+    report = format_evaluation_report(checkpoint_path, data_type, metrics, confused_pairs, **plot_paths)
+    save_evaluation_report(report, report_path)
+    print(f"Saved evaluation report to {report_path.relative_to(ROOT)}")
+    return report_path
+
+
+def upload_results(task, logger, report_path, plot_paths):
+    """Log the plots and upload the report to the ClearML task."""
+    log_image(logger, "evaluation", "confusion_matrix", plot_paths["matrix_path"])
+    log_image(logger, "evaluation", "misclassified_grid", plot_paths["grid_path"])
+    if plot_paths["curve_path"].is_file():
+        log_image(logger, "evaluation", "training_curve", plot_paths["curve_path"])
+    upload_file(task, report_path, "evaluation_report")
+
+
 def main(checkpoint_path: str | Path | None, data_type: str, responsible, run_type, issue_id, task_id, artifact):
     """
     Evaluate a saved checkpoint on the validation or test set.
@@ -211,7 +256,6 @@ def main(checkpoint_path: str | Path | None, data_type: str, responsible, run_ty
 
     run_config = build_run_config(config, requested_checkpoint, task_id, artifact, data_type)
     task = start_task(run_config, checkpoint_name, data_type, responsible, run_type, issue_id)
-    
     logger = task.get_logger()
 
     target_data, class_names = load_split(config, data_type)
@@ -226,43 +270,10 @@ def main(checkpoint_path: str | Path | None, data_type: str, responsible, run_ty
     )
     misclassified = find_misclassified_examples(model, target_data, device, confused_pairs, class_names)
 
-    stats = get_normalization_stats(config["data"].get("normalize", False))
-    mean, std = stats if stats is not None else (None, None)
-
-    # plot and save diagrams
-    run_name = f"{checkpoint_name}_{data_type}_{datetime.now().strftime('%Y-%m-%d_%H-%M-%S')}"
-    curve_path = DIAGRAMS_DIR / f"{run_name}_training_curve.png"
-    matrix_path = DIAGRAMS_DIR / f"{run_name}_confusion_matrix.png"
-    grid_path = DIAGRAMS_DIR / f"{run_name}_misclassified_grid.png"
-
-
-    plot_and_save_training_curve(history_metrics, curve_path)
-    plot_and_save_confusion_matrix(overall_metrics["confusion-matrix"], class_names, matrix_path)
-    plot_and_save_misclassified_grid(
-        misclassified=misclassified,
-        class_names=class_names,
-        plot_path=grid_path,
-        mean=mean,
-        std=std,
-    )
-
-
-    # save written report
-    report_path = REPORTS_DIR / f"{run_name}_report.txt"
-    report = format_evaluation_report(
-        checkpoint_path, data_type, overall_metrics, confused_pairs,
-        curve_path=curve_path, matrix_path=matrix_path, grid_path=grid_path,
-    )
-
-    save_evaluation_report(report, report_path)
-    print(f"Saved evaluation report to {report_path.relative_to(ROOT)}")
-
-    log_image(logger, "evaluation", "confusion_matrix", matrix_path)
-    log_image(logger, "evaluation", "misclassified_grid", grid_path)
-
-    if curve_path.is_file():
-        log_image(logger, "evaluation", "training_curve", curve_path)
-    upload_file(task, report_path, "evaluation_report")
+    run_name = make_run_name(checkpoint_name, data_type)
+    plot_paths = save_plots(run_name, history_metrics, overall_metrics, class_names, misclassified, config)
+    report_path = write_report(run_name, checkpoint_path, data_type, overall_metrics, confused_pairs, plot_paths)
+    upload_results(task, logger, report_path, plot_paths)
 
     close_task(task)
 
