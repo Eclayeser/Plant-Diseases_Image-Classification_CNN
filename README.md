@@ -246,3 +246,13 @@ Live at: https://plant-disease-classifier-4r08.onrender.com
 
 To roll back, set the previous model ID (from the git history of
 `model.lock.json`) and merge to `main`.
+
+### Deployed models
+
+The app lets users choose between the three final models, which are pinned in [`deployment/model.lock.json`](deployment/model.lock.json):
+
+| Model | ClearML model ID | Default in the app |
+|---|---|---|
+| ResNet18, transfer learning (seed 44) | `b42092f277924c0a83afebe689dfdb5f` | Yes |
+| Wider+Deeper CNN (seed 45) | `e10c56f879504f13837d47965be973f3` | |
+| Wider CNN (seed 44) | `3fd958c7abcf45af8a420609d8862d94` | |
