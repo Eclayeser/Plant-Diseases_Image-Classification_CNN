@@ -8,9 +8,8 @@ from PIL import Image
 from app.components import LeafImage, IMAGE_READ_ERRORS, ModelDropdown
 from leafapp.config import MODEL_DIR, MODEL_FILE, LABELS_FILE, MODEL_CONFIG_FILE, ROOT
 from leafapp.config import load_model_registry
-from leafapp.model_manager import ModelManager
 from leafapp.labels import format_class_name
-from leafapp.predict import LeafClassifier
+from leafapp.predict import LeafClassifier, ModelManager
 
 Image.MAX_IMAGE_PIXELS = 6_500_000  # Pillow errors at 2x this: 13M pixels
 COLORS = ["#2e7d32", "#1565c0", "#ef8f00", "#d84315", "#6a1b9a"]  # one colour per rank
