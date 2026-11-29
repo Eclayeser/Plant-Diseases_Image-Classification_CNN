@@ -19,6 +19,20 @@ class LeafImage(gr.Image):
         except IMAGE_READ_ERRORS as err:
             raise gr.Error("Couldn't read this file. Upload a JPG or PNG photo of a leaf.") from err
 
+class ModelDropdown(gr.Dropdown):
+    """Reset to the configured default model instead of an empty value."""
+
+    reset_value = None
+
+    def get_block_name(self):
+        return "dropdown"
+
+    def postprocess(self, value):
+        if value is None:
+            value = self.reset_value
+
+        return super().postprocess(value)
+
 class PredictionFlagger(gr.CSVLogger):
     """Record flagged predictions without retaining uploaded images."""
 

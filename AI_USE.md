@@ -578,6 +578,12 @@ Approximate share of AI-generated code: 60%.
 - I ran the training, evaluation and ONNX export, and chose the models to publish; Claude read the results from the checkpoints and reports and drafted the write-up and PR description, which I reviewed and edited.
 - Approximate share of AI-generated code: 0% (configs); approximate share of AI-generated text: 50% (write-up).
 
+## README.md (SGP-62, Gul Nil Kayalioglu)
+- I suggested the new README structure and wrote the initial wording for the Team, Links, Final Models, Documentation, Codebase and Tools sections. I also shortened the Training, ClearML and Testing sections. Claude helped me improve the wording, remove repeated information and make the README more concise while keeping the important details.
+- I collected the team details and the Render URL, checked the model and task IDs against the experiment write-ups and the ClearML Models tab, and tested every ClearML link.
+- I reviewed the README myself, identified and fixed several issues, and checked that it met the submission requirements.
+- Approximate share of AI-generated text: 40%
+
 ## documents/requirements_and_success_criteria.md (SGP-89, Illia Putintsev)
 
 - Claude helped plan the structure and drafted the text from our results and the lecture material. I decided the final thresholds and what to include, and reviewed the text over several rounds of revisions.
@@ -617,7 +623,14 @@ Approximate share of AI-generated code: 60%.
 - Approximate share of AI-generated code: 60%
 
 
+## SGP-54: Model Selector
+
+- AI assisted with unit tests, deployment smoke tests, implementing review fixes, and resolving merge conflicts with dev.
+- I reviewed the changes, manually tested the interface and ran all 276 tests, achieving 100% statement coverage.
+- Approximate share of AI-generated code: 40%.
+
 ## SGP-87: Flag Wrong Predictions (Pranay Singh)
 - AI assisted with regression tests and debugging.
 - I manually verified single-image flagging and ran the automated tests.
 - Approximate share of AI-generated code: 30%
+- AI also assisted with integrating flagging into the multi-model interface and adapting the deployment smoke test.
