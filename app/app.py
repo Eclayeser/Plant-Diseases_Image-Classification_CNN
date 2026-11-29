@@ -7,7 +7,7 @@ import gradio as gr
 from PIL import Image
 from app.components import LeafImage, IMAGE_READ_ERRORS, ModelDropdown
 from leafapp.config import MODEL_DIR, MODEL_FILE, LABELS_FILE, MODEL_CONFIG_FILE, ROOT
-from leafapp.model_registry import load_model_registry
+from leafapp.config import load_model_registry
 from leafapp.model_manager import ModelManager
 from leafapp.labels import format_class_name
 from leafapp.predict import LeafClassifier

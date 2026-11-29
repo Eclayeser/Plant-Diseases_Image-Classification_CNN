@@ -43,7 +43,7 @@ jobs:
           from PIL import Image
           from app.app import build_deployed_interfaces
           from leafapp.config import ROOT
-          from leafapp.model_registry import load_model_registry
+          from leafapp.config import load_model_registry
 
           registry = load_model_registry(ROOT / "deployment" / "model.lock.json")
           models = registry["models"]
