@@ -10,6 +10,12 @@ The `notebooks/`, `tests/`, and `documents/` folders hold exploratory work, auto
 The prototype and final product will share the same codebase.
 Prototype settings will be kept in `configs/prototype.yaml`, and ClearML tags will identify prototype runs.
 
+## Data and exploratory analysis
+
+The dataset source, licence, class distribution, split sizes, preprocessing and known limitations are documented in the [data card](documents/data_card.md).
+The reproducible class-count and split-share analysis is in
+[`notebooks/eda.ipynb`](notebooks/eda.ipynb).
+
 ## Tools
 
 Despite the **Technology Stack** used directly for product development, our team uses a range of different software tools to accelerate the speed of our work and improve the code quality.
