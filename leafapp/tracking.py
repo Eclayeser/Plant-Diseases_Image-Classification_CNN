@@ -4,7 +4,6 @@ import argparse
 import logging
 from pathlib import Path
 from typing import Any, Mapping
-from clearml import Task
 import numpy as np
 
 
