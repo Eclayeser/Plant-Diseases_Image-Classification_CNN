@@ -243,6 +243,10 @@ def collect_misclassified_images(model, loader, device, wanted_pairs, max_images
 
 
 def save_evaluation_report(written_report: str, report_path: str|Path) -> None:
+    """Write the report, creating parent folders and overwriting any existing file.
+
+    Relative paths start at the project root.
+    """
     report_path = ROOT / report_path
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(written_report, encoding="utf-8")
