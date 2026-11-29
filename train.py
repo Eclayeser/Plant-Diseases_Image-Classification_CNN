@@ -253,11 +253,12 @@ def apply_training_defaults(cfg: dict) -> None:
 
 def main(config_path, responsible, run_type, issue_id, checkpoint_interval=DEFAULT_CHECKPOINT_INTERVAL):
     """
-    Train a model using the config at config_path.
+    Create a ClearML task and train a model using the config at config_path.
 
-    Record training and validation metrics each epoch. Save the best, periodic
-    and final checkpoints in checkpoint_dir with the weights, config, class
-    names and metric history.
+    Log training and validation metrics each epoch. Save the best, periodic
+    and final checkpoints in checkpoint_dir and upload them to ClearML.
+    If training fails after task creation, try to save and upload available
+    checkpoints and mark the task as failed before re-raising the exception.
     """
     task = None
     cfg = None
