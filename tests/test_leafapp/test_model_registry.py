@@ -24,6 +24,11 @@ def test_load_three_models(tmp_path):
 @pytest.mark.parametrize("models, error", [
     ([MODELS[0], {**MODELS[1], "name": "Model 1"}], "duplicate"),
     ([MODELS[1]], "default"),
+    ([{"name": "", "model_id": "model-1"}], "valid name"),
+    ([{"name": 123, "model_id": "model-1"}], "valid name"),
+    ([{"name": "Model 1", "model_id": ""}], "valid model_id"),
+    ([{"name": "Model 1", "model_id": None}], "valid model_id"),
+    ([MODELS[0], {**MODELS[1], "model_id": "model-1"}], "duplicate model IDs"),
     ([], "non-empty list"),
     ({}, "non-empty list"),
     (["invalid"], "each model must be an object"),
