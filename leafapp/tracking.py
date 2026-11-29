@@ -189,7 +189,11 @@ def log_confusion_matrix(logger: Any, epoch: int, matrix: ArrayLike, class_names
 
 
 def log_class_error_rates(logger: Any, epoch: int, matrix: ArrayLike, class_names: list[str]) -> None:
-    """Log up to ten classes by error rate, skipping classes with no validation samples."""
+    """Log up to ten classes with the highest validation error rates.
+
+    Rows of the raw count matrix are true classes and columns are predictions.
+    Classes with no validation samples are excluded.
+    """
 
     counts = np.asarray(matrix, dtype=float)
     row_counts = counts.sum(axis=1)
