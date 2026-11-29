@@ -134,7 +134,11 @@ def build_model_selector(model_names, default_model=None):
 
 def single_flag_visibility(prediction):
     """Show the flag button only when a prediction exists."""
-    return gr.update(visible=bool(prediction))
+    return gr.update(
+        visible=bool(prediction),
+        interactive=True,
+        value="Flag incorrect prediction",
+    )
 
 def flag_single_prediction(prediction, flagger):
     """Report the current single-image prediction."""
@@ -142,6 +146,7 @@ def flag_single_prediction(prediction, flagger):
         prediction,
         flag_option="Incorrect prediction",
     )
+    return gr.update(interactive=False, value="Flagged")
 
 def reset_single_flagging():
     """Clear stored predictions and hide flagging controls."""
@@ -192,9 +197,9 @@ def wire_single_flagging(demo, examples_dataset, prediction_output):
             queue=False,
             api_visibility="private",
         )
-        demo.output_components[0].change(
+        prediction_output.change(
             fn=single_flag_visibility,
-            inputs=demo.output_components[0],
+            inputs=prediction_output,
             outputs=flag_button,
             queue=False,
             api_visibility="private",
@@ -203,7 +208,7 @@ def wire_single_flagging(demo, examples_dataset, prediction_output):
         flag_button.click(
             fn=lambda prediction: flag_single_prediction(prediction, flagger),
             inputs=prediction_output,
-            outputs=None,
+            outputs=flag_button,
             trigger_mode="once",
             api_visibility="private",
         )
@@ -283,6 +288,15 @@ def flag_batch_row(rows, row_number, flagger, model_name):
         f"Model: {model_name} | {prediction}: {confidence}",
         flag_option="Incorrect prediction",
     )
+    return gr.update(interactive=False, value="Flagged")
+
+
+def reset_batch_flag_button():
+    """Allow another report when the batch results or selected row change."""
+    return gr.update(
+        interactive=True,
+        value="Flag incorrect prediction",
+    )
 
 
 def wire_batch_flagging(demo, model_output):
@@ -302,10 +316,18 @@ def wire_batch_flagging(demo, model_output):
             api_visibility="private",
         )
 
+        for component in (demo.output_components[0], row_number, model_output):
+            component.change(
+                fn=reset_batch_flag_button,
+                outputs=flag_button,
+                queue=False,
+                api_visibility="private",
+            )
+
         flag_button.click(
             fn=lambda rows, row, model: flag_batch_row(rows, row, flagger, model),
             inputs=[demo.output_components[0], row_number, model_output],
-            outputs=None,
+            outputs=flag_button,
             trigger_mode="once",
             api_visibility="private",
         )

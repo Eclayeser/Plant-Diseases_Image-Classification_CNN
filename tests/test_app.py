@@ -877,3 +877,33 @@ def test_batch_flag_uses_prediction_model():
         row_number._id,
         model_output._id,
     ]
+
+
+def test_successful_flag_disables_button():
+    from app.app import flag_single_prediction, flag_batch_row
+    from unittest.mock import Mock
+
+    flagger = Mock()
+
+    single = flag_single_prediction("Tomato - healthy: 95%", flagger)
+    batch = flag_batch_row(
+        [["leaf.jpg", "Tomato - healthy", "95%"]],
+        1,
+        flagger,
+        "ResNet18",
+    )
+
+    for update in (single, batch):
+        assert update["interactive"] is False
+        assert update["value"] == "Flagged"
+
+
+def test_flag_buttons_reenable():
+    from app.app import single_flag_visibility, reset_batch_flag_button
+
+    for update in (
+        single_flag_visibility("New prediction"),
+        reset_batch_flag_button(),
+    ):
+        assert update["interactive"] is True
+        assert update["value"] == "Flag incorrect prediction"
