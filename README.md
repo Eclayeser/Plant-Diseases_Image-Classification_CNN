@@ -257,6 +257,6 @@ The app lets users choose between the three final models, which are pinned in [`
 
 | Model | ClearML model ID | Default in the app |
 |---|---|---|
-| ResNet18, transfer learning (seed 44) | `b42092f277924c0a83afebe689dfdb5f` | Yes |
-| Wider+Deeper CNN (seed 45) | `e10c56f879504f13837d47965be973f3` | |
+| Wider+Deeper CNN (seed 45) | `e10c56f879504f13837d47965be973f3` | Yes |
+| ResNet18, transfer learning (seed 44) | `b42092f277924c0a83afebe689dfdb5f` | |
 | Wider CNN (seed 44) | `3fd958c7abcf45af8a420609d8862d94` | |
