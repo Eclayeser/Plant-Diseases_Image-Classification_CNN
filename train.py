@@ -429,6 +429,16 @@ def should_stop_early(early_stopping, validation_loss, epoch_number, logger):
     return True
 
 
+def save_and_upload_final_checkpoints(run):
+    """Save the final checkpoint locally, then upload the final and best checkpoints."""
+    save_run_checkpoint(run, run.checkpoint_path)
+    print(f"Saved checkpoint to {run.checkpoint_path}")
+    upload_checkpoint(run.task, run.checkpoint_path, "final_checkpoint")
+    run.final_checkpoint_uploaded = True
+    upload_checkpoint(run.task, run.best_checkpoint_path, "best_checkpoint")
+    run.best_checkpoint_uploaded = True
+
+
 def main(config_path, responsible, run_type, issue_id, checkpoint_interval=DEFAULT_CHECKPOINT_INTERVAL):
     """
     Create a ClearML task and train a model using the config at config_path.
@@ -467,18 +477,7 @@ def main(config_path, responsible, run_type, issue_id, checkpoint_interval=DEFAU
             if should_stop_early(early_stopping, val_metrics["loss"], epoch_number, logger):
                 break
 
-        save_checkpoint(
-            path=run.checkpoint_path,
-            model=run.model,
-            cfg=run.cfg,
-            class_names=run.class_names,
-            history_metrics=run.history_metrics,
-        )
-        print(f"Saved checkpoint to {run.checkpoint_path}")
-        upload_checkpoint(run.task, run.checkpoint_path, "final_checkpoint")
-        run.final_checkpoint_uploaded = True
-        upload_checkpoint(run.task, run.best_checkpoint_path, "best_checkpoint")
-        run.best_checkpoint_uploaded = True
+        save_and_upload_final_checkpoints(run)
         close_task(run.task)
     except BaseException as exc:
         save_and_upload_failure_artifacts(run, exc)
