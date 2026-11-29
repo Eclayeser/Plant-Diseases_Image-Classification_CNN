@@ -31,19 +31,39 @@ jobs:
             echo "torch must not be in requirements-deploy.txt"
             exit 1
           fi
-      - name: Fetch model from ClearML using model ID in model.lock.json
-        run: python -m scripts.fetch_model_from_clearml
+      - name: Fetch models from ClearML using model IDs in model.lock.json
+        run: python -m scripts.fetch_models_from_clearml
       - name: Fetch class example images using dataset ID in class_examples.lock.json
         run: python -m scripts.fetch_class_examples_from_clearml
-      - name: Check the app loads the model and predicts
+      - name: Check single and batch predictions with all configured models
         run: |
           python - <<'EOF'
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
           from PIL import Image
-          from app.app import build_ui
-          from leafapp.predict import LeafClassifier
+          from app.app import build_deployed_interfaces
+          from leafapp.config import load_model_registry
 
-          demo = build_ui(LeafClassifier.from_dir())
-          print(demo.fn(Image.new("RGB", (300, 200), "green")))
+          registry = load_model_registry()
+          models = registry["models"]
+          single, batch = build_deployed_interfaces()
+          image = Image.new("RGB", (300, 200), "green")
+
+          with TemporaryDirectory() as tmp:
+              path = Path(tmp) / "leaf.png"
+              image.save(path)
+              for model in models:
+                  name = model["name"]
+                  if len(models) == 1:
+                      result, _ = single.fn(image)
+                      rows = batch.fn([str(path)])
+                  else:
+                      result, _ = single.fn(image, name)
+                      rows = batch.fn([str(path)], name)
+                  assert result and "Top 5 Predictions" in result
+                  assert len(rows) == 1 and rows[0][0] == "leaf.png"
+                  assert rows[0][1] and rows[0][2].endswith("%")
+                  print(f"PASS: {name} (single and batch)")
           EOF
       - name: Check every leaf class has 3 readable example images
         run: |

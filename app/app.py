@@ -1,13 +1,15 @@
 """Build and launch the Gradio interface for single and batch leaf predictions."""
 
+import argparse
 import os
 from pathlib import Path
 import gradio as gr
 from PIL import Image
-from app.components import LeafImage, IMAGE_READ_ERRORS
-from leafapp.config import MODEL_DIR
+from app.components import LeafImage, IMAGE_READ_ERRORS, ModelDropdown
+from leafapp.config import MODEL_DIR, MODEL_FILE, LABELS_FILE, MODEL_CONFIG_FILE
+from leafapp.config import load_model_registry
 from leafapp.labels import format_class_name
-from leafapp.predict import LeafClassifier
+from leafapp.predict import LeafClassifier, ModelManager
 
 Image.MAX_IMAGE_PIXELS = 6_500_000  # Pillow errors at 2x this: 13M pixels
 COLORS = ["#2e7d32", "#1565c0", "#ef8f00", "#d84315", "#6a1b9a"]  # one colour per rank
@@ -70,7 +72,7 @@ def is_low_confidence(class_name, probability):
     return class_name != NO_LEAF_CLASS and probability < LOW_CONFIDENCE_THRESHOLD
 
 
-def predict_batch(classifier, files):
+def predict_batch(classifier, files, model_name=None):
     """Return one table row (file name, top prediction, confidence) for each uploaded image."""
     rows = []
 
@@ -93,7 +95,11 @@ def predict_batch(classifier, files):
             rows.append([file_name, "Couldn't read this file", ""])
             continue
 
-        top_name, probability = classifier.top_k(image, k=1)[0]
+        if model_name is None:
+            predictions = classifier.top_k(image, k=1)
+        else:
+            predictions = classifier.top_k(model_name, image, k=1)
+        top_name, probability = predictions[0]
         prediction = display_name(top_name)
         if is_low_confidence(top_name, probability):
             prediction = f"Not sure ({prediction})"
@@ -105,28 +111,68 @@ def predict_batch(classifier, files):
     return rows
 
 
-def build_ui(classifier):
-    """Build the Gradio interface"""
+def build_model_selector(model_names, default_model=None):
+    """Create a validated dropdown shared by both prediction interfaces."""
+    if not model_names:
+        raise ValueError("At least one model must be available")
+    if default_model is None:
+        default_model = model_names[0]
+    if default_model not in model_names:
+        raise ValueError("Default model must be selectable")
+    selector = ModelDropdown(
+        choices=model_names, value=default_model,
+        label="Classification Model", interactive=True,
+    )
 
-    def predict(image):
+    selector.reset_value = default_model
+
+    return selector
+
+def format_predictions(predictions):
+    """Render predictions and example images of the top class."""
+    names = [display_name(name) for name, _ in predictions]
+    percents = [round(probability * 100, 1) for _, probability in predictions]
+    chart = prediction_chart_html(names, percents)
+
+    top_class, top_probability = predictions[0]
+    if top_class == NO_LEAF_CLASS:
+        return NO_LEAF_MESSAGE + chart, gr.update(samples=[], visible=False)
+    if is_low_confidence(top_class, top_probability):
+        chart = LOW_CONFIDENCE_MESSAGE + chart
+
+    folder = EXAMPLES_FOR_PREDICTED_DIR / top_class
+    pictures = [[str(path)] for path in sorted(folder.glob("*.jpg"))]
+
+    return chart, gr.update(
+        samples=pictures,
+        visible=bool(pictures),
+        label=f"Examples of {format_class_name(top_class)}",
+    )
+
+def build_ui(classifier, model_names=None, default_model=None):
+    """Build the single-image tab, optionally with model selection."""
+
+    def predict_single(image):
         if image is None:
             return None, gr.update(samples=[], visible=False)
+        return format_predictions(classifier.top_k(image, k=5))
 
-        predictions = classifier.top_k(image, k=5)
-        names = [display_name(name) for name, _ in predictions]
-        percents = [round(probability * 100, 1) for _, probability in predictions]
-        chart = prediction_chart_html(names, percents)
+    def predict_selected(image, model_name):
+        if image is None:
+            return None, gr.update(samples=[], visible=False)
+        return format_predictions(classifier.top_k(model_name, image, k=5))
 
-        top_class, top_probability = predictions[0]
-        if top_class == NO_LEAF_CLASS:
-            return NO_LEAF_MESSAGE + chart, gr.update(samples=[], visible=False)
-        if is_low_confidence(top_class, top_probability):
-            chart = LOW_CONFIDENCE_MESSAGE + chart
+    image_input = LeafImage(type="pil", label="Upload a leaf image")
+    gallery = sorted(GALLERY_DIR.glob("*.jpg"))
+    examples = [[str(path)] for path in gallery]
 
-        examples_for_predicted_folder = EXAMPLES_FOR_PREDICTED_DIR / top_class
-        example_pictures = [[str(path)] for path in sorted(examples_for_predicted_folder.glob("*.jpg"))]
-        
-        return chart, gr.update(samples=example_pictures, visible=bool(example_pictures), label=f"Examples of {format_class_name(top_class)}")
+    if model_names is None:
+        inputs = image_input
+        predict_fn = predict_single
+    else:
+        selector = build_model_selector(model_names, default_model)
+        inputs = [image_input, selector]
+        predict_fn = predict_selected
 
     examples_dataset = gr.Dataset(
         components=["image"],
@@ -138,32 +184,46 @@ def build_ui(classifier):
     )
 
     demo = gr.Interface(
-        fn=predict,
-        inputs=LeafImage(type="pil", label="Upload a leaf image"),
+        fn=predict_fn,
+        inputs=inputs,
         outputs=[gr.HTML(label="Top 5 Predictions"), examples_dataset],
         description=f"Upload a plant leaf image to identify its disease, or pick one from the gallery below. {DISCLAIMER}",
-        examples=[[str(path)] for path in sorted(GALLERY_DIR.glob("*.jpg"))],
+        examples=examples,
+        cache_examples=False,
         api_name="predict",
         **SHARED_SETTINGS,
     )
 
     # The built-in Clear only resets the Dataset's selected index, so also hide the examples
-    clear_button = next(b for b in demo.blocks.values() if isinstance(b, gr.ClearButton))
+    clear_button = next(
+        b for b in demo.blocks.values()
+        if isinstance(b, gr.ClearButton)
+    )
+
     with demo:
         clear_button.click(lambda: gr.update(samples=[], visible=False), outputs=examples_dataset)
-
     return demo
 
-
-def build_batch_ui(classifier):
-    """Build the tab that predicts many leaf images at once."""
-
+def build_batch_ui(classifier, model_names=None, default_model=None):
+    """Build the batch tab, optionally with model selection."""
     def predict(files):
         return predict_batch(classifier, files)
 
-    demo = gr.Interface(
-        fn=predict,
-        inputs=gr.File(file_count="multiple", file_types=["image"], type="filepath", label="Upload leaf images"),
+    def predict_selected(files, model_name):
+        return predict_batch(classifier, files, model_name=model_name)
+
+    file_input = gr.File(file_count="multiple", file_types=["image"],
+                         type="filepath", label="Upload leaf images")
+    if model_names is None:
+        inputs = file_input
+        predict_fn = predict
+    else:
+        inputs = [file_input, build_model_selector(model_names, default_model)]
+        predict_fn = predict_selected
+
+    return gr.Interface(
+        fn=predict_fn,
+        inputs=inputs,
         outputs=gr.Dataframe(
             headers=["File", "Prediction", "Confidence"],
             label="Predictions",
@@ -174,17 +234,57 @@ def build_batch_ui(classifier):
         api_name="predict_batch",
         **SHARED_SETTINGS,
     )
-    return demo
 
 
-if __name__ == "__main__":
-    classifier = LeafClassifier.from_dir(MODEL_DIR)
+def build_deployed_interfaces(model_dir=None):
+    """Construct both tabs using the same classifier or model manager."""
+    if model_dir is not None:
+        classifier = LeafClassifier.from_dir(model_dir)
+        return build_ui(classifier), build_batch_ui(classifier)
+    registry = load_model_registry()
+    models = registry["models"]
+    if len(models) == 1:
+        classifier = LeafClassifier.from_dir(MODEL_DIR)
+        return build_ui(classifier), build_batch_ui(classifier)
+
+    model_dirs = {
+        model["name"]: MODEL_DIR / model["model_id"]
+        for model in models
+    }
+    for model_dir in model_dirs.values():
+        for file_name in (MODEL_FILE, LABELS_FILE, MODEL_CONFIG_FILE):
+            file_path = model_dir / file_name
+            if not file_path.is_file():
+                raise FileNotFoundError(
+                    f"Missing model file: {file_path}. "
+                    "Run: python -m scripts.fetch_models_from_clearml"
+                )
+
+    manager = ModelManager(model_dirs=model_dirs)
+    default_model = models[0]["name"]
+    model_names = list(model_dirs)
+    return (
+        build_ui(manager, model_names, default_model),
+        build_batch_ui(manager, model_names, default_model),
+    )
+
+
+def build_deployed_ui(model_dir=None):
+    """Build the complete application with both prediction tabs."""
     demo = gr.TabbedInterface(
-        [build_ui(classifier), build_batch_ui(classifier)],
+        list(build_deployed_interfaces(model_dir)),
         tab_names=["Single image", "Batch prediction"],
     )
     demo.title = APP_TITLE  # browser tab title, otherwise it says "Gradio"
     demo.delete_cache = UPLOAD_CLEANUP  # TabbedInterface does not take this setting from its tabs
+    return demo
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Launch the plant disease classification app.")
+    parser.add_argument("--model-dir", type=Path, default=None, help="Preview a local exported model instead of the deployed registry.")
+    args = parser.parse_args()
+
+    demo = build_deployed_ui(args.model_dir)
     demo.launch(
         server_port=int(os.getenv("PORT", 8080)),
         max_file_size="10mb",

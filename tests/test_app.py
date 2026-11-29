@@ -13,6 +13,8 @@ from app.app import GALLERY_DIR, build_batch_ui, build_ui, format_class_name, pr
 from app.app import LOW_CONFIDENCE_MESSAGE, LOW_CONFIDENCE_THRESHOLD
 from leafapp.predict import LeafClassifier
 
+import json
+from pathlib import Path
 
 class FakeClassifier:
     """Stands in for LeafClassifier and returns fixed predictions."""
@@ -79,21 +81,35 @@ def test_predict_without_image():
     assert classifier.calls == []
 
 
-def run_app_main(monkeypatch):
+def run_app_main(monkeypatch, args=()):
     """Run app/app.py the way `python -m app.app` does.
 
     app.app is imported above, so it's removed from sys.modules first, or
     runpy warns about running a module that is already imported.
     """
     monkeypatch.delitem(sys.modules, "app.app", raising=False)
+    monkeypatch.setattr(sys, "argv", ["app.app", *args])
     runpy.run_module("app.app", run_name="__main__")
 
 
-def run_app_with_fake_model(monkeypatch):
+def setup_single_model_deployment(tmp_path, monkeypatch):
+    """Configure an isolated single-model registry for startup tests."""
+    deployment = tmp_path / "deployment"
+    deployment.mkdir()
+    (deployment / "model.lock.json").write_text(
+        json.dumps({"models": [{"name": "Default", "model_id": "fake-model"}]
+        })
+    )
+    monkeypatch.setattr(leafapp.config, "ROOT", tmp_path)
+    monkeypatch.setattr(leafapp.config, "MODEL_DIR", deployment / "model")
+
+
+def run_app_with_fake_model(tmp_path, monkeypatch):
     """Run the app with FakeClassifier and return what it was launched with instead of serving it.
 
     The launched app itself is stored under "demo".
     """
+    setup_single_model_deployment(tmp_path, monkeypatch)
     launched = {}
     monkeypatch.setattr(LeafClassifier, "from_dir", classmethod(lambda cls, model_dir: FakeClassifier(PREDICTIONS)))
     monkeypatch.setattr(gr.Blocks, "launch", lambda self, **kwargs: launched.update(kwargs, demo=self))
@@ -117,30 +133,118 @@ def write_broken_image(folder, name):
 
 def test_main_fails_without_model(tmp_path, monkeypatch):
     """Without a fetched model, the app stops at startup instead of serving errors."""
-    monkeypatch.setattr(leafapp.config, "MODEL_DIR", tmp_path)
+    setup_single_model_deployment(tmp_path, monkeypatch)
 
-    with pytest.raises(FileNotFoundError, match="fetch_model_from_clearml"):
+    with pytest.raises(FileNotFoundError, match="fetch_models_from_clearml"):
         run_app_main(monkeypatch)
 
 
-def test_main_launches_on_port_env(monkeypatch):
+def test_main_launches_on_port_env(tmp_path, monkeypatch):
     """The app listens on $PORT (set by Render) and limits upload size."""
     monkeypatch.setenv("PORT", "10000")
 
-    launched = run_app_with_fake_model(monkeypatch)
+    launched = run_app_with_fake_model(tmp_path, monkeypatch)
 
     assert launched["server_port"] == 10000
     assert launched["max_file_size"] == "10mb"
 
 
-def test_main_default_port(monkeypatch):
+def test_main_default_port(tmp_path, monkeypatch):
     """Without $PORT, the app listens on 8080 as in the local deployment docs."""
     monkeypatch.delenv("PORT", raising=False)
 
-    launched = run_app_with_fake_model(monkeypatch)
+    launched = run_app_with_fake_model(tmp_path, monkeypatch)
 
     assert launched["server_port"] == 8080
 
+def setup_multi_model_deployment(tmp_path, monkeypatch):
+    import app.app as app_module
+
+    deployment = tmp_path / "deployment"
+    model_root = deployment / "model"
+
+    models = [
+        {"name": f"Model {i + 1}", "model_id": f"model-{i}"}
+        for i in range(3)
+    ]
+
+    for i in range(3):
+        folder = model_root / f"model-{i}"
+        folder.mkdir(parents=True)
+
+        for name in ("model.onnx", "labels.json", "model_config.json"):
+            (folder / name).touch()
+
+    (deployment / "model.lock.json").write_text(
+        json.dumps({"models": models})
+    )
+
+    monkeypatch.setattr(leafapp.config, "MODEL_DIR", model_root)
+    monkeypatch.setattr(app_module, "MODEL_DIR", model_root)
+
+    return model_root
+
+
+def test_multi_model_interfaces(tmp_path, monkeypatch):
+    from app.app import build_deployed_interfaces
+
+    model_root = setup_multi_model_deployment(tmp_path, monkeypatch)
+    loaded = []
+
+    def fake_from_dir(cls, path):
+        loaded.append(path)
+        return FakeClassifier([(f"Tomato___{path.name}", 1.0)])
+
+    monkeypatch.setattr(
+        LeafClassifier, "from_dir", classmethod(fake_from_dir)
+    )
+
+    single, batch = build_deployed_interfaces()
+
+    for demo in (single, batch):
+        selector = demo.input_components[1]
+
+        assert isinstance(selector, gr.Dropdown)
+        assert [choice[1] for choice in selector.choices] == [
+            "Model 1", "Model 2", "Model 3"
+        ]
+        assert selector.value == "Model 1"
+        assert selector.postprocess(None) == "Model 1"
+        assert selector.postprocess("Model 3") == "Model 3"
+
+    html, examples = single.fn(None, "Model 1")
+    assert html is None
+    assert examples["visible"] is False
+    assert examples["samples"] == []
+    assert batch.fn([], "Model 1") == []
+    assert loaded == []
+
+    image = Image.new("RGB", (32, 32), "green")
+
+    assert "Tomato - model-1" in single.fn(image, "Model 2")[0]
+    assert "Tomato - model-0" in single.fn(image, "Model 1")[0]
+
+    path = save_leaf_image(tmp_path, "leaf.jpg")
+
+    assert batch.fn([str(path)], "Model 3") == [
+        ["leaf.jpg", "Tomato - model-2", "100.0%"]
+    ]
+
+    assert loaded == [
+        model_root / "model-1",
+        model_root / "model-0",
+        model_root / "model-2",
+    ]
+
+
+def test_missing_registered_model(tmp_path, monkeypatch):
+    from app.app import build_deployed_interfaces
+
+    model_root = setup_multi_model_deployment(tmp_path, monkeypatch)
+    (model_root / "model-2" / "model.onnx").unlink()
+
+    with pytest.raises(FileNotFoundError, match="fetch_models_from_clearml"):
+        build_deployed_interfaces()
 
 def test_example_images_can_be_opened():
     """The gallery folder has leaf images that can be opened."""
@@ -325,9 +429,9 @@ def test_image_input_uses_the_normal_image_box():
     assert demo.input_components[0].get_block_name() == "image"
 
 
-def test_main_adds_the_app_styles(monkeypatch):
+def test_main_adds_the_app_styles(tmp_path, monkeypatch):
     """The app is launched with the styles for the AI note and the Read more button."""
-    launched = run_app_with_fake_model(monkeypatch)
+    launched = run_app_with_fake_model(tmp_path, monkeypatch)
 
     assert ".about-models summary" in launched["css"]
 
@@ -408,9 +512,9 @@ def test_build_batch_ui_returns_interface(tmp_path):
     assert rows == [["leaf.jpg", "Tomato - Leaf Mold", "60.0%"]]
 
 
-def test_main_shows_single_and_batch_tabs(monkeypatch):
+def test_main_shows_single_and_batch_tabs(tmp_path, monkeypatch):
     """The app has one tab for a single image and one for many images."""
-    demo = run_app_with_fake_model(monkeypatch)["demo"]
+    demo = run_app_with_fake_model(tmp_path, monkeypatch)["demo"]
     assert isinstance(demo, gr.TabbedInterface)
 
     tabs = demo.children[0].children
@@ -477,3 +581,74 @@ def test_display_name():
     """Classes get readable names and the background class says "No leaf found"."""
     assert display_name("Tomato___Leaf_Mold") == "Tomato - Leaf Mold"
     assert display_name("Background_without_leaves") == "No leaf found"
+
+def test_gallery_does_not_override_selected_model():
+    demo = build_ui(
+        FakeClassifier(PREDICTIONS),
+        model_names=["Wider+Deeper", "ResNet18"],
+        default_model="Wider+Deeper",
+    )
+
+    handler = demo.examples_handler
+    assert handler.inputs_with_examples == [demo.input_components[0]]
+    assert all(len(example) == 1 for example in handler.examples)
+
+def test_model_registry_reordering_preserves_model_identity(tmp_path, monkeypatch):
+    from app.app import build_deployed_interfaces
+    model_root = setup_multi_model_deployment(tmp_path, monkeypatch)
+
+    lock_file = tmp_path / "deployment" / "model.lock.json"
+    registry = json.loads(lock_file.read_text())
+    registry["models"].reverse()
+    lock_file.write_text(json.dumps(registry))
+
+    loaded = []
+    def fake_from_dir(cls, path):
+        loaded.append(path)
+        return FakeClassifier(PREDICTIONS)
+
+    monkeypatch.setattr(LeafClassifier, "from_dir", classmethod(fake_from_dir))
+
+    single, _ = build_deployed_interfaces()
+    assert single.input_components[1].value == "Model 3"
+    image = Image.new("RGB", (32, 32), "green")
+    single.fn(image, "Model 1")
+    single.fn(image, "Model 3")
+
+    assert loaded == [model_root / "model-0", model_root / "model-2"]
+
+def test_model_selector_uses_first_model_by_default():
+    from app.app import build_model_selector
+
+    selector = build_model_selector(["Wider+Deeper", "ResNet18"])
+    assert selector.value == "Wider+Deeper"
+    assert selector.postprocess(None) == "Wider+Deeper"
+
+@pytest.mark.parametrize("models, default, error", [
+    ([], None, "At least one model"),
+    (["ResNet18"], "Unknown", "Default model must be selectable")
+    ])
+
+def test_model_selector_rejects_invalid_configuration(models, default, error):
+    from app.app import build_model_selector
+    with pytest.raises(ValueError, match=error):
+        build_model_selector(models, default)
+
+def test_main_previews_local_model(tmp_path, monkeypatch):
+    preview_dir = tmp_path / "local-preview"
+    preview_dir.mkdir()
+    loaded = []
+    launched = {}
+
+    def fake_from_dir(cls, path):
+        loaded.append(path)
+        return FakeClassifier(PREDICTIONS)
+
+    monkeypatch.setattr(leafapp.config, "ROOT", tmp_path)
+    monkeypatch.setattr(LeafClassifier, "from_dir", classmethod(fake_from_dir))
+    monkeypatch.setattr(gr.Blocks, "launch", lambda self, **kwargs: launched.update(kwargs, demo=self))
+
+    run_app_main(monkeypatch, ["--model-dir", str(preview_dir)])
+
+    assert loaded == [preview_dir]
+    assert isinstance(launched["demo"], gr.TabbedInterface)

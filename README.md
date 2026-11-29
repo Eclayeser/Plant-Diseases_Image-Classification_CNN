@@ -210,23 +210,48 @@ Live at: *(URL added once the Render service is created)*
 - If a build fails, the previous version stays live.
 - On the free tier, the app sleeps after 15 minutes without visitors, and the
   first visit after that takes about a minute.
+- Wider+Deeper is the default model. Wider and ResNet18 are available for comparison.
+- Only the active model is retained in memory to accommodate Render's free-tier memory limits.
+- Concurrent requests using different models may trigger repeated model loading and increase prediction latency. Requests are synchronised to ensure predictions use the correct selected model.
 
 ### Changing the deployed model
 
-1. Export a training task's `best_checkpoint` and try it locally:
+1. Export a training task's `best_checkpoint` into a separate local preview directory:
+
    ```bash
-   python -m scripts.export_onnx --task-id <training task ID>
+   python -m scripts.export_onnx --task-id <training task ID> --out deployment/model/local-preview
+   ```
+
+2. Test the exported model locally:
+
+   ```bash
+   python -m app.app --model-dir deployment/model/local-preview
+   ```
+
+   This previews the exported model without modifying the deployed model registry.
+
+3. Upload the model to ClearML:
+
+   ```bash
+   python -m scripts.export_onnx --task-id <training task ID> --upload --responsible "<your name>" --out deployment/model/local-preview
+   ```
+
+4. Update the corresponding model entry in `deployment/model.lock.json` with the published model ID. The first entry in the `models` list is the default model.
+
+5. Download and test the registered models:
+
+   ```bash
+   python -m scripts.fetch_models_from_clearml
    python -m app.app
    ```
-2. Upload it to the ClearML Models tab.
-   ```bash
-   python -m scripts.export_onnx --task-id <training task ID> --upload --responsible "<your name>"
-   ```
-3. Put the printed model ID in `deployment/model.lock.json`, then open a PR and
-   merge it to `main`.
 
-To roll back, set the previous model ID (from the git history of
-`model.lock.json`) and merge to `main`.
+6. Open a PR following the existing deployment workflow.
+
+Models are stored under `deployment/model/<model_id>/`,
+so changing their order in the lock file does not affect
+which model is loaded.
+
+To roll back, restore the previous model lock configuration.
 
 ### Example images (SGP-64, SGP-72)
 
