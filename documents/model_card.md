@@ -31,6 +31,8 @@ Training set-up shared by the three models:
 
 The models were built by Group 03 (Pumpkin Jr) for the 5CCSAGAP small group project. The team members and the instructions for training and running the models are in the [README](../README.md).
 
+The app serves all three models. A selector on both tabs lets the user choose between them, and the default is the Wider+Deeper CNN, the more accurate of the two models trained from scratch. ResNet18 is the most accurate of the three and can be selected instead.
+
 ## Intended use
 
 | Aspect | Description |
@@ -186,7 +188,7 @@ The app is designed so that the user makes the decision:
 - Both tabs state that the result is not a diagnosis, and the "Read more" panel asks users to confirm it with an agronomist or plant-health expert before any treatment.
 - A file that cannot be read or is too large produces an error message in place of a prediction.
 - After a prediction it shows three training photos of the predicted class, so the user can compare them with their own leaf.
-- What the app serves is pinned in `deployment/model.lock.json`. Changing it requires a reviewed pull request to `main` and a passing `deploy-check` workflow.
+- The three models the app serves are pinned in `deployment/model.lock.json`. Changing them requires a reviewed pull request to `main` and a passing `deploy-check` workflow.
 
 Two safeguards were not built: the app gives no warning when the highest probability is low, and it gives the user no way to report a wrong prediction.
 
