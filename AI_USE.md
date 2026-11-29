@@ -592,8 +592,9 @@ Approximate share of AI-generated code: 60%.
 ## leafapp/tracking.py, train.py, evaluate.py, scripts/export_onnx.py, scripts/evaluate_robustness.py, tests (SGP-96, Mario Cavicchioli)
 - I noticed `--responsible`, `--run-type` and `--issue-id` were repeated across the entry points and suggested a shared helper. Claude helped me understand how the helper function should work and gave a snapshot of how it should look like, so I wrote it and updated all other relevant files.
 - Approximate share of AI-generated code: 30%.
+
 ## SGP-54: Model Selector
 
-- AI assisted with unit tests, deployment smoke tests and
-  resolving merge conflicts with dev.
+- AI assisted with unit tests, deployment smoke tests, implementing review fixes, and resolving merge conflicts with dev.
+- I reviewed the changes, manually tested the interface and ran all 276 tests, achieving 100% statement coverage.
 - Approximate share of AI-generated code: 40%.
