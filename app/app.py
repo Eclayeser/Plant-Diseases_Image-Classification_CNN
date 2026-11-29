@@ -107,6 +107,10 @@ def flag_single_prediction(prediction, flagger):
         flag_option="Incorrect prediction",
     )
 
+def reset_single_flagging():
+    """Clear stored predictions and hide flagging controls."""
+    return gr.update(samples=[], visible=False), None, gr.update(visible=False)
+
 def build_ui(classifier):
     """Build the Gradio interface"""
 
@@ -159,9 +163,13 @@ def build_ui(classifier):
     flagger.setup([gr.Textbox(label="Prediction", render=False)], ".gradio/flagged/single")
 
     with demo:
-        clear_button.click(lambda: gr.update(samples=[], visible=False), outputs=examples_dataset)
-
         flag_button = gr.Button("Flag incorrect prediction", visible=False)
+        clear_button.click(
+            fn=reset_single_flagging,
+            outputs=[examples_dataset, prediction_state, flag_button],
+            queue=False,
+            api_visibility="private",
+        )
         demo.output_components[0].change(
             fn=single_flag_visibility,
             inputs=demo.output_components[0],

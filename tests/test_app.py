@@ -524,3 +524,13 @@ def test_single_prediction_returns_readable_feedback():
         for name, probability in PREDICTIONS[:5])
 
     assert prediction_text == expected
+
+def test_reset_single_flagging():
+    from app.app import reset_single_flagging
+
+    examples, prediction, button = reset_single_flagging()
+
+    assert examples["samples"] == []
+    assert examples["visible"] is False
+    assert prediction is None
+    assert button["visible"] is False
