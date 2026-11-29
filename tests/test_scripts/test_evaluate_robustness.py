@@ -1,3 +1,5 @@
+"""Check robustness evaluation settings, metrics and CSV output."""
+
 import csv
 
 import torch

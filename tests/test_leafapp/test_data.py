@@ -1,3 +1,5 @@
+"""Test dataset splits, image transforms, normalisation and loader output."""
+
 from collections import Counter
 
 from datasets import ClassLabel, Dataset, Features, Value
@@ -17,7 +19,6 @@ from leafapp.data import (
 from tests.shared_helpers import FAKE_CLASS_NAMES, FAKE_IMAGE_SIZE
 import pytest
 
-# A small one-colour photo for the normalisation tests.
 SMALL_PHOTO = Image.new("RGB", (8, 8), color=(102, 204, 51))
 FAKE_ROW_COUNT = 100
 

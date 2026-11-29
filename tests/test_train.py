@@ -1,3 +1,5 @@
+"""Exercise training settings, checkpoint selection and failure handling."""
+
 from unittest.mock import MagicMock
 
 import copy

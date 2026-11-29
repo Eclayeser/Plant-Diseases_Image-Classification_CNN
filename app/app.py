@@ -1,3 +1,5 @@
+"""Build and launch the Gradio interface for single and batch leaf predictions."""
+
 import os
 from pathlib import Path
 import gradio as gr

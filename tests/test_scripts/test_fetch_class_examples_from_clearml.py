@@ -1,3 +1,5 @@
+"""Check how the pinned class examples are downloaded and replaced."""
+
 import json
 
 import pytest

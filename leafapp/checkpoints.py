@@ -1,4 +1,5 @@
-# Saves and loads model weights together with the information needed to use them.
+"""Save and restore model weights, training settings and metric history."""
+
 from pathlib import Path
 import torch
 from leafapp.model_constructor import build_model
@@ -7,7 +8,7 @@ from leafapp.config import ROOT
 
 def save_checkpoint(path, model, cfg, class_names, history_metrics):
     """
-    Save the model weights, the run's config, the class names and history metrcis.
+    Save the model weights, the run's config, the class names and history metrics.
 
     The config lets the model be rebuilt and the same data split be
     recreated (seed, fraction) when the checkpoint is evaluated later.

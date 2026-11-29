@@ -1,3 +1,5 @@
+"""Check evaluation figures and image preparation for plotting."""
+
 import matplotlib.pyplot as plt
 import torch
 from PIL import Image
