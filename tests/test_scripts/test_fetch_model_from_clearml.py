@@ -7,13 +7,12 @@ from scripts import fetch_model_from_clearml as fetch
 @pytest.mark.parametrize("count", [1, 3])
 def test_download_configured_models(tmp_path, monkeypatch, count):
     model_ids = [f"model-{i}" for i in range(count)]
-    registry = {"model_id": model_ids[0]}
-
-    if count > 1:
-        registry["models"] = [
+    registry = {
+        "models": [
             {"name": f"Model {i}", "model_id": model_id}
             for i, model_id in enumerate(model_ids)
         ]
+    }
 
     lock_file = tmp_path / "model.lock.json"
     lock_file.write_text(json.dumps(registry))

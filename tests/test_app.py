@@ -96,7 +96,8 @@ def setup_single_model_deployment(tmp_path, monkeypatch):
     deployment = tmp_path / "deployment"
     deployment.mkdir()
     (deployment / "model.lock.json").write_text(
-        json.dumps({"model_id": "fake-model"})
+        json.dumps({"models": [{"name": "Default", "model_id": "fake-model"}]
+        })
     )
     monkeypatch.setattr(leafapp.config, "ROOT", tmp_path)
     monkeypatch.setattr(leafapp.config, "MODEL_DIR", deployment / "model")
@@ -174,7 +175,7 @@ def setup_multi_model_deployment(tmp_path, monkeypatch):
             (folder / name).touch()
 
     (deployment / "model.lock.json").write_text(
-        json.dumps({"model_id": "model-1", "models": models})
+        json.dumps({"models": models})
     )
 
     monkeypatch.setattr(leafapp.config, "MODEL_DIR", model_root)
@@ -206,8 +207,8 @@ def test_multi_model_interfaces(tmp_path, monkeypatch):
         assert [choice[1] for choice in selector.choices] == [
             "Model 1", "Model 2", "Model 3"
         ]
-        assert selector.value == "Model 2"
-        assert selector.postprocess(None) == "Model 2"
+        assert selector.value == "Model 1"
+        assert selector.postprocess(None) == "Model 1"
         assert selector.postprocess("Model 3") == "Model 3"
 
     html, examples = single.fn(None, "Model 1")
@@ -546,6 +547,7 @@ def test_model_registry_reordering_preserves_model_identity(tmp_path, monkeypatc
     monkeypatch.setattr(LeafClassifier, "from_dir", classmethod(fake_from_dir))
 
     single, _ = build_deployed_interfaces()
+    assert single.input_components[1].value == "Model 3"
     image = Image.new("RGB", (32, 32), "green")
     single.fn(image, "Model 1")
     single.fn(image, "Model 3")

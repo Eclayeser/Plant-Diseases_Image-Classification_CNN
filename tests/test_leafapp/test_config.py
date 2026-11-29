@@ -19,23 +19,23 @@ MODELS = [
     for i in range(1, 4)
 ]
 
-def test_load_legacy_single_model(tmp_path):
+def test_load_single_model(tmp_path):
     path = tmp_path / "model.lock.json"
-    path.write_text(json.dumps({"model_id": "model-1"}))
-    assert load_model_registry(path) == {
-        "model_id": "model-1",
-        "models": [{"name": "Default", "model_id": "model-1"}],
+    registry = {
+        "models": [{"name": "Default", "model_id": "model-1"}]
     }
+    path.write_text(json.dumps(registry))
+    assert load_model_registry(path) == registry
 
 def test_load_three_models(tmp_path):
     path = tmp_path / "model.lock.json"
-    registry = {"model_id": "model-1", "models": MODELS}
+    registry = {"models": MODELS}
     path.write_text(json.dumps(registry))
     assert load_model_registry(path) == registry
 
 @pytest.mark.parametrize("models, error", [
     ([MODELS[0], {**MODELS[1], "name": "Model 1"}], "duplicate model names"),
-    ([MODELS[1]], "default"),
+    (None, "non-empty list"),
     ([{"name": "", "model_id": "model-1"}], "valid name"),
     ([{"name": 123, "model_id": "model-1"}], "valid name"),
     ([{"name": "Model 1", "model_id": ""}], "valid model_id"),
@@ -48,10 +48,7 @@ def test_load_three_models(tmp_path):
 
 def test_invalid_registry(tmp_path, models, error):
     path = tmp_path / "model.lock.json"
-    path.write_text(json.dumps({
-        "model_id": "model-1",
-        "models": models,
-    }))
+    path.write_text(json.dumps({"models": models}))
 
     with pytest.raises(ValueError, match=error):
         load_model_registry(path)
@@ -62,10 +59,7 @@ def test_load_model_registry_default_path(tmp_path, monkeypatch):
     model_dir = tmp_path / "model"
     model_dir.mkdir()
 
-    registry = {
-        "model_id": "model-1",
-        "models": MODELS,
-    }
+    registry = {"models": MODELS}
 
     (tmp_path / "model.lock.json").write_text(
         json.dumps(registry), encoding="utf-8"

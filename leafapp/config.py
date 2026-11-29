@@ -27,14 +27,7 @@ def load_model_registry(path=None):
     with path.open(encoding="utf-8") as file:
         registry = json.load(file)
 
-    default_model_id = registry["model_id"]
-
-    if "models" not in registry:
-        registry["models"] = [
-            {"name": "Default", "model_id": default_model_id}
-        ]
-
-    models = registry["models"]
+    models = registry.get("models")
 
     if not isinstance(models, list) or not models:
         raise ValueError("models must be a non-empty list")
@@ -61,6 +54,4 @@ def load_model_registry(path=None):
         raise ValueError("duplicate model names are not allowed")
     if len(model_ids) != len(set(model_ids)):
         raise ValueError("duplicate model IDs are not allowed")
-    if default_model_id not in model_ids:
-        raise ValueError("default model must be registered")
     return registry

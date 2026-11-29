@@ -249,10 +249,7 @@ def build_deployed_interfaces(model_dir=None):
                 )
 
     manager = ModelManager(model_dirs=model_dirs)
-    default_model = next(
-        model["name"] for model in models
-        if model["model_id"] == registry["model_id"]
-    )
+    default_model = models[0]["name"]
     model_names = list(model_dirs)
     return (
         build_ui(manager, model_names, default_model),
