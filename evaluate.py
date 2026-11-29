@@ -214,16 +214,6 @@ def main(checkpoint_path: str | Path | None, data_type: str, responsible, run_ty
     
     logger = task.get_logger()
 
-    # load data to evaluate against
-    _, val_loader, test_loader, class_names = get_loaders(
-            fraction=config["data"]["fraction"],
-            image_size=config["data"]["image_size"],
-            batch_size=config["data"]["batch_size"],
-            seed=config["seed"],
-            normalize=config["data"].get("normalize", False),
-            num_workers=config["data"].get("num_workers", 0)
-        )
-
     target_data, class_names = load_split(config, data_type)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model.to(device)
