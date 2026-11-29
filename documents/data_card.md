@@ -70,7 +70,22 @@ The stratified partition keeps each class's share close to the full-data share; 
 
 The notebook plots the four shares per class and checks that the largest train/validation/test deviation from the full-data share is under0.2 percentage points.
 
-
 ## Preprocessing/preparation and augmentation
 
+- `load_subset(1.0, 42)` loads and shuffles all source rows; no subset is
+  sampled for a full-data run.
+- The project uses the integer `ClassLabel` values and their source class
+  names. `split(..., seed=42)` uses stratification by label to create the
+  non-overlapping 70/15/15 partitions.
+- Before model input, each image is converted to RGB, resized to the configured
+  square `image_size` (128 pixels in the full-data configuration), then
+  converted to a tensor. Normalization is configurable: it may be disabled,
+  use ImageNet statistics, or use the project's PlantVillage mean and standard
+  deviation.
+- Training augmentation is enabled by default: random horizontal flip
+  (probability 0.5), random rotation up to 15 degrees, and brightness and
+  saturation jitter of up to 20%. Validation and test images are resized and
+  tensor-converted without augmentation. Normalization, when configured, is
+  applied consistently to all partitions.
+  
 ## Known limitations
