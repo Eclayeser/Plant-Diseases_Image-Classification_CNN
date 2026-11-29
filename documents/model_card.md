@@ -1,8 +1,6 @@
 # Model card
 
-This card describes the three image classifiers behind the Plant Disease Classification app: their intended use, how they were trained and evaluated, and where they are known to fail. It follows the format of Mitchell et al. (2019), and its later sections cover fairness, robustness, safety, security, privacy, transparency, accountability and sustainability. Results are on the validation set until the test-set evaluation is complete.
-
-<!-- TEST: when the test results are in, change the last sentence above. -->
+This card describes the three image classifiers trained for the Plant Disease Classification app: their intended use, how they were trained and evaluated, and where they are known to fail. It follows the format of Mitchell et al. (2019), and its later sections cover fairness, robustness, safety, security, privacy, transparency, accountability and sustainability. Headline results are given on the validation split, on which the design decisions were made, and on the held-out test split. The per-class, fairness and robustness results are on the test split.
 
 ## Model details
 
@@ -67,8 +65,6 @@ Share of photos by crop, taken from the validation split:
 | Tomato | 10 | 9 diseases and healthy | 32.7% |
 | No leaf (background) | 1 | | 2.1% |
 
-<!-- UPDATE: once the data card is merged, link it here and cut this section down to the paragraph above. -->
-
 ## Results
 
 Validation split of each model's own seed (8,317 photos):
@@ -79,79 +75,76 @@ Validation split of each model's own seed (8,317 photos):
 | Wider CNN (seed 44) | 96.74% | 99.92% | 96.4% | 95.1% | 95.7% |
 | ResNet18, transfer learning (seed 44) | 99.09% | 99.99% | 98.9% | 98.7% | 98.8% |
 
-Test split of each model's own seed (8,318 photos), to be added after the test-set evaluation:
+Test split of each model's own seed (8,318 photos), from the test-set evaluation ([SGP-74](experiments/SGP-74/sgp74_test_set_evaluation.md)):
 
 | Model | Top-1 accuracy | Top-5 accuracy | Macro precision | Macro recall | Macro F1 |
 |---|---|---|---|---|---|
-| Wider+Deeper CNN (seed 45) | | | | | |
-| Wider CNN (seed 44) | | | | | |
-| ResNet18, transfer learning (seed 44) | | | | | |
+| Wider+Deeper CNN (seed 45) | 97.31% | 99.88% | 96.9% | 96.4% | 96.6% |
+| Wider CNN (seed 44) | 96.73% | 99.88% | 96.3% | 95.1% | 95.5% |
+| ResNet18, transfer learning (seed 44) | 98.82% | 99.98% | 98.2% | 98.5% | 98.3% |
 
-<!-- TEST: fill the table above and add one sentence saying which criteria were met. -->
+Top-1 accuracy is the share of photos whose first label is correct, and top-5 accuracy is the share for which the correct class is among the five shown. Macro figures average over the classes, so every class counts the same whatever its size. The thresholds for these metrics are set in the [requirements and success criteria](requirements_and_success_criteria.md), which were fixed before the test-set evaluation. On the test split all three models meet every threshold set for the models, and the test accuracy of each model is within 0.3 points of its validation accuracy. ResNet18 scores highest, but it started from ImageNet weights and has about 11.2 million parameters, against 1.0 and 1.4 million for the two CNNs trained from scratch.
 
-Top-1 accuracy is the share of photos whose first label is correct, and top-5 accuracy is the share for which the correct class is among the five shown. Macro figures average over the classes, so every class counts the same whatever its size. The thresholds for these metrics are set in the [requirements and success criteria](requirements_and_success_criteria.md), which were fixed before the test-set evaluation. ResNet18 scores highest, but it started from ImageNet weights and has about 11.2 million parameters, against 1.0 and 1.4 million for the two CNNs trained from scratch.
-
-Recall per class on the validation split:
+Recall per class on the test split. The evaluation reports give these values as whole percentages:
 
 | Class | Photos | Wider+Deeper CNN | Wider CNN | ResNet18 |
 |---|---|---|---|---|
-| Apple - Apple scab | 95 | 92% | 88% | 99% |
-| Apple - Black rot | 93 | 99% | 99% | 98% |
-| Apple - Cedar apple rust | 41 | 90% | 98% | 100% |
-| Apple - healthy | 246 | 97% | 94% | 98% |
-| Blueberry - healthy | 225 | 99% | 100% | 100% |
-| Cherry - Powdery mildew | 158 | 99% | 99% | 100% |
-| Cherry - healthy | 128 | 100% | 98% | 100% |
-| Corn - Cercospora leaf spot Gray leaf spot | 77 | 84% | 82% | 92% |
-| Corn - Common rust | 179 | 95% | 99% | 99% |
-| Corn - Northern Leaf Blight | 148 | 95% | 97% | 99% |
-| Corn - healthy | 175 | 99% | 99% | 100% |
-| Grape - Black rot | 177 | 97% | 99% | 98% |
-| Grape - Esca (Black Measles) | 208 | 95% | 96% | 100% |
-| Grape - Leaf blight (Isariopsis Leaf Spot) | 162 | 99% | 100% | 99% |
-| Grape - healthy | 64 | 98% | 92% | 100% |
-| Orange - Haunglongbing (Citrus greening) | 826 | 99% | 100% | 100% |
-| Peach - Bacterial spot | 344 | 98% | 97% | 100% |
-| Peach - healthy | 54 | 94% | 96% | 98% |
-| Pepper, bell - Bacterial spot | 150 | 96% | 95% | 100% |
-| Pepper, bell - healthy | 221 | 99% | 98% | 100% |
-| Potato - Early blight | 150 | 99% | 99% | 100% |
-| Potato - Late blight | 150 | 89% | 96% | 99% |
-| Potato - healthy | 23 | 74% | 83% | 100% |
-| Raspberry - healthy | 56 | 98% | 93% | 98% |
-| Soybean - healthy | 763 | 99% | 100% | 100% |
-| Squash - Powdery mildew | 275 | 100% | 99% | 100% |
-| Strawberry - Leaf scorch | 167 | 98% | 98% | 98% |
-| Strawberry - healthy | 69 | 99% | 91% | 97% |
-| Tomato - Bacterial spot | 319 | 99% | 98% | 100% |
-| Tomato - Early blight | 150 | 90% | 73% | 93% |
-| Tomato - Late blight | 286 | 95% | 93% | 97% |
-| Tomato - Leaf Mold | 143 | 96% | 90% | 99% |
-| Tomato - Septoria leaf spot | 265 | 93% | 92% | 99% |
-| Tomato - Spider mites Two-spotted spider mite | 251 | 97% | 98% | 98% |
-| Tomato - Target Spot | 210 | 90% | 89% | 96% |
-| Tomato - Tomato Yellow Leaf Curl Virus | 803 | 99% | 99% | 99% |
-| Tomato - Tomato mosaic virus | 56 | 100% | 98% | 98% |
-| Tomato - healthy | 238 | 99% | 98% | 100% |
-| No leaf found (background) | 172 | 99% | 98% | 99% |
-
-<!-- TEST: replace this table with the test results. -->
+| Apple - Apple scab | 94 | 90% | 85% | 97% |
+| Apple - Black rot | 93 | 99% | 100% | 100% |
+| Apple - Cedar apple rust | 41 | 95% | 98% | 100% |
+| Apple - healthy | 247 | 98% | 92% | 97% |
+| Blueberry - healthy | 226 | 98% | 100% | 100% |
+| Cherry - Powdery mildew | 158 | 98% | 99% | 99% |
+| Cherry - healthy | 128 | 100% | 98% | 99% |
+| Corn - Cercospora leaf spot Gray leaf spot | 77 | 81% | 78% | 95% |
+| Corn - Common rust | 179 | 96% | 100% | 99% |
+| Corn - Northern Leaf Blight | 147 | 97% | 98% | 99% |
+| Corn - healthy | 174 | 99% | 98% | 100% |
+| Grape - Black rot | 177 | 99% | 98% | 98% |
+| Grape - Esca (Black Measles) | 207 | 99% | 97% | 100% |
+| Grape - Leaf blight (Isariopsis Leaf Spot) | 161 | 99% | 100% | 98% |
+| Grape - healthy | 63 | 100% | 98% | 100% |
+| Orange - Haunglongbing (Citrus greening) | 826 | 100% | 100% | 100% |
+| Peach - Bacterial spot | 345 | 99% | 98% | 100% |
+| Peach - healthy | 54 | 93% | 98% | 96% |
+| Pepper, bell - Bacterial spot | 149 | 95% | 95% | 100% |
+| Pepper, bell - healthy | 222 | 98% | 97% | 100% |
+| Potato - Early blight | 150 | 99% | 97% | 99% |
+| Potato - Late blight | 150 | 94% | 91% | 99% |
+| Potato - healthy | 23 | 96% | 65% | 96% |
+| Raspberry - healthy | 55 | 98% | 96% | 98% |
+| Soybean - healthy | 764 | 99% | 99% | 100% |
+| Squash - Powdery mildew | 276 | 99% | 99% | 100% |
+| Strawberry - Leaf scorch | 166 | 97% | 98% | 98% |
+| Strawberry - healthy | 68 | 99% | 97% | 100% |
+| Tomato - Bacterial spot | 319 | 98% | 98% | 99% |
+| Tomato - Early blight | 150 | 89% | 85% | 94% |
+| Tomato - Late blight | 287 | 95% | 94% | 93% |
+| Tomato - Leaf Mold | 143 | 97% | 88% | 99% |
+| Tomato - Septoria leaf spot | 266 | 88% | 93% | 98% |
+| Tomato - Spider mites Two-spotted spider mite | 252 | 98% | 95% | 100% |
+| Tomato - Target Spot | 211 | 90% | 92% | 94% |
+| Tomato - Tomato Yellow Leaf Curl Virus | 804 | 100% | 99% | 100% |
+| Tomato - Tomato mosaic virus | 56 | 98% | 100% | 98% |
+| Tomato - healthy | 239 | 98% | 97% | 100% |
+| No leaf found (background) | 171 | 94% | 97% | 99% |
 
 ## Fairness
 
 The dataset contains no people, so fairness here concerns whether growers of some crops or diseases are served worse than others. It is measured by the recall of each class, which is its true positive rate, so equal recall across classes corresponds to equality of opportunity.
 
-| Validation split | Wider+Deeper CNN | Wider CNN | ResNet18 |
+| Test split | Wider+Deeper CNN | Wider CNN | ResNet18 |
 |---|---|---|---|
-| Lowest and highest class recall | 74% to 100% | 73% to 100% | 92% to 100% |
-| Mean recall of the 10 classes with fewer than 100 validation photos | 92.8% | 92.0% | 98.0% |
-| Mean recall of the other 29 classes | 96.9% | 96.2% | 99.0% |
-| Classes below 90% recall | Potato healthy 74%, Corn Cercospora leaf spot 84%, Potato Late blight 89% | Tomato Early blight 73%, Corn Cercospora leaf spot 82%, Potato healthy 83%, Apple scab 88%, Tomato Target Spot 89% | None (lowest: Corn Cercospora leaf spot 92%) |
+| Lowest and highest class recall | 81% to 100% | 65% to 100% | 93% to 100% |
+| Mean recall of the 10 classes with fewer than 100 test photos | 94.9% | 91.5% | 98.0% |
+| Mean recall of the other 29 classes | 96.9% | 96.3% | 98.7% |
+| Classes below 90% recall | Corn Cercospora leaf spot 81%, Tomato Septoria leaf spot 88%, Tomato Early blight 89% | Potato healthy 65%, Corn Cercospora leaf spot 78%, Apple scab 85%, Tomato Early blight 85%, Tomato Leaf Mold 88% | None (lowest: Tomato Late blight 93%) |
 
-<!-- TEST: redo this table on the test split. The requirements document promises that every class under 90% test recall is named here. -->
+Two further classes of the Wider+Deeper CNN, Apple scab and Tomato Target Spot, are at 90% after rounding.
 
 - Coverage is uneven: tomato accounts for 10 of the 38 leaf classes and 33% of the photos.
-- Class size is one cause among others: Tomato Early blight has 150 validation photos and is mostly confused with Tomato Late blight (20 of 150 photos for the Wider CNN).
+- Class size is one cause among others. Tomato Early blight has 150 test photos and a recall of 89% and 85% for the two CNNs, and its most frequent wrong label is Tomato Late blight (11 and 9 photos). Corn Cercospora leaf spot is most often labelled Corn Northern Leaf Blight (15 and 16 of its 77 photos). Both pairs are similar-looking diseases of the same crop.
+- The smallest class is the least stable. Potato healthy has 23 test photos, so a single photo changes its recall by 4.3 points, and its recall is 96%, 65% and 96% for the three models.
 - Five crops have a single class: blueberry, raspberry and soybean have only healthy leaves, and orange and squash have only one disease. For these crops the models can recognise the crop but cannot tell a healthy leaf from a diseased one.
 - No bias mitigation was applied: the data was not rebalanced, the loss has no class weights and no decision thresholds were adjusted. The brief does not require the imbalance to be corrected, and the effect of class weights was not tested.
 - Recall is reported for every class, and the "Read more" panel in the app warns users about the single-class crops and about uneven reliability across crops.
@@ -164,29 +157,27 @@ Robustness concerns whether accuracy holds when the input differs from the train
 |---|---|
 | Domain shift: field photos in place of lab photos | Not measured, as we have no field photos. Published results suggest a large effect: Mohanty et al. (2016) report 99.35% accuracy on held-out PlantVillage photos and about 31% on photos from other sources, and Noyan (2022) reaches 49.0% from 8 background pixels alone, against 2.6% by chance |
 | Corrupted input | Measured in the test-set evaluation: darkening, rotation, blur, noise and JPEG compression, each at three levels of severity (table below). The mildest darkening and rotation are close to the training augmentation; blur, noise and JPEG compression were never seen in training |
-| Out-of-distribution input | Detected only by the "no leaf" class, with a recall of 99%, 98% and 99% on validation. Any other unknown plant or disease receives one of the 39 labels, and the app gives no warning when the highest probability is low |
+| Out-of-distribution input | Detected only by the "no leaf" class, with a recall of 94%, 97% and 99% on the test split. Any other unknown plant or disease receives one of the 39 labels, and the app gives no warning when the highest probability is low |
 | Adversarial input | Not evaluated |
 
 Data augmentation of the training photos is the only robustness technique used.
 
-Top-1 accuracy on the test split under each corruption, to be added after the test-set evaluation:
+Top-1 accuracy (%) on the test split under each corruption, at the three levels of severity in order:
 
-| Corruption | Wider+Deeper CNN | Wider CNN | ResNet18 |
+| Corruption and its three levels | Wider+Deeper CNN | Wider CNN | ResNet18 |
 |---|---|---|---|
-| None (clean) | | | |
-| Darkening | | | |
-| Rotation | | | |
-| Blur | | | |
-| Noise | | | |
-| JPEG compression | | | |
+| None (clean) | 97.3 | 96.7 | 98.8 |
+| Darkening (brightness x 0.7 / 0.5 / 0.3) | 93.4 / 61.4 / 22.3 | 94.3 / 72.4 / 15.8 | 97.5 / 90.9 / 48.1 |
+| Rotation (15 / 30 / 45 degrees) | 96.4 / 88.2 / 71.4 | 95.2 / 82.2 / 62.2 | 98.1 / 88.9 / 69.2 |
+| Blur (sigma 1 / 2 / 3) | 90.8 / 74.8 / 63.2 | 86.9 / 66.2 / 54.8 | 92.2 / 75.4 / 61.0 |
+| Noise (standard deviation 0.05 / 0.1 / 0.2) | 90.9 / 42.4 / 7.2 | 86.5 / 25.0 / 4.0 | 79.2 / 10.5 / 2.1 |
+| JPEG compression (quality 30 / 15 / 5) | 92.7 / 84.2 / 39.4 | 92.0 / 84.2 / 42.1 | 96.2 / 85.7 / 23.1 |
 
-<!-- TEST: fill the table, change its rows to match what the evaluation reports, and add one sentence on which corruption hurts most. -->
+Noise is the most damaging corruption: at its middle level the three models fall to 42.4%, 25.0% and 10.5%. A rotation of 15 degrees, which is within the training augmentation, costs between 0.7 and 1.5 points. ResNet18 is the most accurate model on clean photos and the least robust to noise, while it copes best with darkening. The corruptions are synthetic and the noise uses the same pattern for every photo, so these figures do not measure the gap between lab and field photos.
 
 ## Safety and human oversight
 
-The harm to avoid is a wrong label that a grower acts on: a diseased leaf labelled healthy goes untreated, and a healthy leaf labelled diseased is treated unnecessarily. On validation, the mean precision of the 12 healthy classes is 98.7%, 98.5% and 99.3% for the three models.
-
-<!-- TEST: add the healthy-class precision on the test split. -->
+The harm to avoid is a wrong label that a grower acts on: a diseased leaf labelled healthy goes untreated, and a healthy leaf labelled diseased is treated unnecessarily. The mean precision of the 12 healthy classes on the test split is 98.9%, 97.5% and 98.3% for the three models (98.7%, 98.5% and 99.3% on validation). The lowest single value is 85%, for Potato healthy with ResNet18, a class of 23 test photos.
 
 The app is designed so that the user makes the decision:
 
@@ -194,10 +185,10 @@ The app is designed so that the user makes the decision:
 - It reports "No leaf found" when the photo contains no leaf.
 - Both tabs state that the result is not a diagnosis, and the "Read more" panel asks users to confirm it with an agronomist or plant-health expert before any treatment.
 - A file that cannot be read or is too large produces an error message in place of a prediction.
-- A flag button lets the user report a prediction they think is wrong.
-- The deployed models are pinned in `deployment/model.lock.json`. Changing them requires a reviewed pull request to `main` and a passing `deploy-check` workflow.
+- After a prediction it shows three training photos of the predicted class, so the user can compare them with their own leaf.
+- What the app serves is pinned in `deployment/model.lock.json`. Changing it requires a reviewed pull request to `main` and a passing `deploy-check` workflow.
 
-One safeguard was not built: the app gives no warning when the highest probability is low.
+Two safeguards were not built: the app gives no warning when the highest probability is low, and it gives the user no way to report a wrong prediction.
 
 ## Security
 
@@ -220,7 +211,7 @@ The app is public, requires no login and, like every Gradio app, also accepts AP
 | What does the app receive? | The uploaded photo and nothing else. There is no account, login, name or email |
 | Where does the photo go? | To the app's server on Render, only to make the prediction. The running app does not send it to ClearML or anywhere else. As the host, Render handles the photo in transit |
 | How long is it kept? | A clean-up runs every 10 minutes and deletes uploads older than 10 minutes, so a photo is removed within 20 minutes. The free instance has no persistent disk, so nothing survives a restart |
-| Is anything else stored? | Only flags. When a user flags a prediction, the app stores the prediction and the time, never the photo, in a file on the server. The free instance has no persistent disk, so that file is lost at every restart. Gradio's usage analytics are switched off |
+| Is anything else stored? | No. Gradio's flagging is switched off, so no prediction is saved, and its usage analytics are switched off as well |
 | What about location data in phone photos? | The app reads only the pixels, and the file is deleted with the rest |
 | Was personal data used for training? | None: PlantVillage is a public dataset of leaf photos with no people in it, and no user data is used for training |
 
@@ -228,14 +219,12 @@ The app is public, requires no login and, like every Gradio app, also accepts AP
 
 | Where | What is disclosed |
 |---|---|
-| In the app | A note that predictions come from AI models and can be wrong; "not a diagnosis" on both tabs; a "Read more" panel with the intended use, the training data, the 14 crops and the known limitations, linking to this card |
+| In the app | A note that predictions come from AI models and can be wrong; "not a diagnosis" on both tabs; a "Read more" panel with the intended use, the training data, the 14 crops and the known limitations, linking to this card; after a prediction, three training photos of the predicted class |
 | In the repository | This card, the success criteria fixed before the test-set evaluation, a write-up of every experiment with its ClearML tasks, and all of the code |
 | Use of AI tools | Declared per file in `AI_USE.md` |
 | Kept in place by | `test_description_says_not_a_diagnosis` and `test_about_panel_explains_the_models` |
 
-Explainability is limited, because the models have between 1.0 and 11.2 million weights and cannot be interpreted by inspection. No explanation method such as LIME or SHAP is implemented, so the app does not show which part of the leaf led to a label. The user sees the five most likely classes with their probabilities. Developers have a confusion matrix and per-class error rates for every evaluation, stored in ClearML and summarised in the write-ups. The probabilities come directly from the model, and their calibration was not checked, that is, whether predictions shown at 90% are correct nine times out of ten.
-
-<!-- UPDATE: if the training examples of the predicted class are merged, add them as a form of explanation. If the test-set evaluation checks calibration, change the last sentence. -->
+Explainability is limited, because the models have between 1.0 and 11.2 million weights and cannot be interpreted by inspection. No explanation method such as LIME or SHAP is implemented, so the app does not show which part of the leaf led to a label. The user sees the five most likely classes with their probabilities and three training photos of the predicted class. The photos show what that class looks like and do not explain which part of the user's photo led to the label. Developers have a confusion matrix and per-class error rates for every evaluation, stored in ClearML and summarised in the write-ups. The probabilities come directly from the model, and their calibration was not checked, that is, whether predictions shown at 90% are correct nine times out of ten.
 
 ## Accountability
 
@@ -246,9 +235,7 @@ Explainability is limited, because the models have between 1.0 and 11.2 million 
 | Each deployed model | Pinned by its ClearML model ID, which leads back to the training task, its configuration and its seed. A model cannot be published for the app unless a responsible person is named |
 | Each change to the code | A reviewed pull request, with the tests and a deployment check run on every push |
 | Decisions | Meeting summaries, experiment write-ups and `AI_USE.md` |
-| Users | The result is a first opinion, and the decision to treat remains with the grower and their expert. Users can report a wrong prediction with the flag button, although the flags are lost when the free instance restarts |
-
-<!-- UPDATE: the README names the members once the README pull request is merged. -->
+| Users | The result is a first opinion, and the decision to treat remains with the grower and their expert |
 
 ## Risk mitigation
 
@@ -260,7 +247,7 @@ The table lists the main risks to someone using the app and what is done about e
 | A plant or disease the models were not trained on | The panel lists the 14 crops and says an unknown plant or disease receives a wrong label | Robustness |
 | A diseased leaf labelled healthy, so the plant goes untreated | The panel asks users to confirm the result with an expert before any treatment | Safety and human oversight |
 | Crops with a single class | The panel asks users to cross-check results for these crops | Fairness |
-| Users trusting the result too much | "Can be wrong" note, "not a diagnosis" on both tabs, five options with probabilities | Transparency and explainability |
+| Users trusting the result too much | "Can be wrong" note, "not a diagnosis" on both tabs, five options with probabilities, example photos of the predicted class | Transparency and explainability |
 | Someone overloading or abusing the public app | Limits on file size, image size and batch size | Security |
 
 The six gallery examples in the app come from an earlier test split, so the final models may have seen them during training. They show how the app works and should not be read as evidence of accuracy.
@@ -283,7 +270,7 @@ Doubling either the hours or the power keeps the estimate under 2 kg. Energy use
 | Trade-off | In this system |
 |---|---|
 | Privacy against monitoring | A deployed model loses accuracy as the photos it receives drift away from its training data. Detecting this, or retraining on new data, needs the photos that users send, which the app deletes. Collecting photos with the user's consent would be one way to obtain them |
-| Accuracy against size | ResNet18 is about 1.9 points more accurate on validation (99.09% against 97.22%) with about 11 times the parameters of the Wider+Deeper CNN |
+| Accuracy against size | ResNet18 is about 1.5 points more accurate on the test split (98.82% against 97.31%) with about 11 times the parameters of the Wider+Deeper CNN |
 | Overall accuracy against fairness | Training optimised overall accuracy without class weights, and the smallest classes have the lowest recall (see Fairness) |
 
 ## References
