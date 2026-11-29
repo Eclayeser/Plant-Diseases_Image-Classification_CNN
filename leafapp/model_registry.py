@@ -1,3 +1,5 @@
+"""Load and validate the registry of deployed classification models."""
+
 import json
 from pathlib import Path
 

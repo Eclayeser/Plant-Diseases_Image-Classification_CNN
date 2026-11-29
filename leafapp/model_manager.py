@@ -1,3 +1,5 @@
+"""Manage on-demand model loading and synchronised prediction requests."""
+
 import gc
 from pathlib import Path
 from threading import Lock
