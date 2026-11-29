@@ -1,7 +1,33 @@
 import csv
 
-from scripts.evaluate_robustness import add_accuracy_drops, corruption_settings, parse_args, save_results
-from tests.shared_helpers import VALID_NAME
+import torch
+from datasets import Dataset
+from PIL import Image
+
+from scripts.evaluate_robustness import (
+    add_accuracy_drops,
+    corruption_settings,
+    evaluate_setting,
+    parse_args,
+    save_results,
+)
+from tests.shared_helpers import FAKE_CLASS_NAMES, VALID_NAME, make_tiny_model
+
+
+def test_settings_start_with_clean_then_every_severity():
+    assert corruption_settings(["blur", "noise"]) == [
+        ("none", 0),
+        ("blur", 1), ("blur", 2), ("blur", 3),
+        ("noise", 1), ("noise", 2), ("noise", 3),
+    ]
+
+
+def test_accuracy_drop_is_measured_from_the_clean_result():
+    results = add_accuracy_drops([
+        {"corruption": "none", "severity": 0, "accuracy": 0.97},
+        {"corruption": "blur", "severity": 1, "accuracy": 0.90},
+    ])
+    assert [r["accuracy_drop"] for r in results] == [0.0, 7.0]
 
 
 def test_parse_args_defaults_to_validation_and_all_corruptions():
@@ -17,14 +43,6 @@ def test_save_results_writes_a_csv(tmp_path):
     with open(path, newline="", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
     assert rows == [{"corruption": "none", "severity": "0", "accuracy": "0.97"}]
-
-
-import torch
-from datasets import Dataset
-from PIL import Image
-
-from scripts.evaluate_robustness import evaluate_setting
-from tests.shared_helpers import FAKE_CLASS_NAMES, make_tiny_model
 
 
 def test_evaluate_setting_returns_the_metrics_for_one_corruption():
