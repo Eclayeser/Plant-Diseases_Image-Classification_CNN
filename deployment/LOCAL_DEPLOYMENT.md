@@ -1,6 +1,6 @@
 # SGP-5 — Local Deployment
 
-Runs the Gradio interface with the deployed ONNX model at http://localhost:8080 by default.
+Runs the Gradio interface with the deployed ONNX models at http://localhost:8080 by default.
 
 ## Requirements
 
@@ -8,8 +8,8 @@ Runs the Gradio interface with the deployed ONNX model at http://localhost:8080 
 - On macOS: Apple Silicon and macOS 14 or later (the pinned `onnxruntime` has no wheels for older Macs)
 - ClearML credentials in `clearml.conf` (see [Running ClearML](../README.md#running-clearml))
 
-The model and the example images shown after a prediction are not stored in
-the repository. The scripts download the model pinned in
+The models and the example images shown after a prediction are not stored in
+the repository. The scripts download the models pinned in
 `deployment/model.lock.json` and the images pinned in
 `deployment/class_examples.lock.json` from ClearML. They are the same as in
 the cloud deployment.

@@ -32,6 +32,6 @@ if [[ "$(uname -s)" == "Darwin" ]]; then
     ) &
 fi
 
-# 4. Download the model and launch the Gradio application.
+# 4. Download the models and launch the Gradio application.
 echo "[SGP-5] Starting Gradio..."
 exec bash deployment/run_local.sh
