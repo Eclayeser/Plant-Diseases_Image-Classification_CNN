@@ -388,3 +388,98 @@ def test_main_marks_task_failed_when_loading_data_fails(monkeypatch):
         train.main("configs/prototype.yaml", VALID_NAME, "debugging", "")
 
     close_task.assert_called_once_with(task, failed=True, message="dataset missing")
+
+
+def fail_training(*args, **kwargs):
+    raise RuntimeError("training failed")
+
+
+def test_parse_args_rejects_non_positive_save_interval():
+    with pytest.raises(SystemExit):
+        parse("--save-interval", "0")
+
+
+def test_choose_device_reports_the_gpu(monkeypatch, capsys):
+    monkeypatch.setattr(train.torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(train.torch.cuda, "get_device_name", lambda device: "Fake GPU")
+
+    device = train.choose_device()
+
+    assert device.type == "cuda"
+    assert "Training device: GPU (Fake GPU)" in capsys.readouterr().out
+
+
+def test_main_stops_early_when_validation_loss_stops_improving(monkeypatch, tmp_path, capsys):
+    cfg = make_train_cfg(tmp_path, epochs=5)
+    cfg["train"]["patience"] = 1
+    task = patch_fake_training(monkeypatch, cfg)  # the validation loss is the same in every epoch
+    record_checkpoints(monkeypatch)
+    trained_epochs = []
+
+    def train_epoch(*args, **kwargs):
+        trained_epochs.append(len(trained_epochs) + 1)
+        return fake_metrics(loss=0.5, with_matrix=False)
+
+    monkeypatch.setattr(train, "train_one_epoch", train_epoch)
+
+    train.main("configs/prototype.yaml", VALID_NAME, "production", "")
+
+    assert trained_epochs == [1, 2], "Epoch 1 sets the best loss and epoch 2 fails to beat it"
+    assert "Stopped early after epoch 2: no improvement for 1 epochs" in capsys.readouterr().out
+    task.get_logger.return_value.report_single_value.assert_called_once_with("stopped_epoch", 2)
+    train.close_task.assert_called_once_with(task)
+
+
+def test_main_logs_a_final_checkpoint_that_cannot_be_saved_after_a_failure(monkeypatch, tmp_path, caplog):
+    task = patch_fake_training(monkeypatch, make_train_cfg(tmp_path))
+    upload_checkpoint = MagicMock()
+
+    def failing_save(path, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(train, "train_one_epoch", fail_training)
+    monkeypatch.setattr(train, "save_checkpoint", failing_save)
+    monkeypatch.setattr(train, "upload_checkpoint", upload_checkpoint)
+
+    with pytest.raises(RuntimeError, match="training failed"):
+        train.main("configs/prototype.yaml", VALID_NAME, "production", "")
+
+    assert "Could not save the final checkpoint while handling a failed run" in caplog.text
+    assert "disk full" in caplog.text
+    upload_checkpoint.assert_not_called()
+    train.close_task.assert_called_once_with(task, failed=True, message="training failed")
+
+
+def test_main_logs_a_checkpoint_that_cannot_be_uploaded_after_a_failure(monkeypatch, tmp_path, caplog):
+    task = patch_fake_training(monkeypatch, make_train_cfg(tmp_path))
+    record_checkpoints(monkeypatch)
+
+    def failing_upload(task, path, name):
+        raise OSError("storage unavailable")
+
+    monkeypatch.setattr(train, "train_one_epoch", fail_training)
+    monkeypatch.setattr(train, "upload_checkpoint", failing_upload)
+
+    with pytest.raises(RuntimeError, match="training failed"):
+        train.main("configs/prototype.yaml", VALID_NAME, "production", "")
+
+    assert "Could not upload the final_checkpoint checkpoint while handling a failed run" in caplog.text
+    assert "storage unavailable" in caplog.text
+    train.close_task.assert_called_once_with(task, failed=True, message="training failed")
+
+
+def test_main_reports_nothing_to_clearml_when_it_fails_before_the_task_exists(monkeypatch):
+    patch_train_basics(monkeypatch, make_train_cfg("unused"))
+
+    def missing_config(path):
+        raise FileNotFoundError("config missing")
+
+    monkeypatch.setattr(train, "load_config", missing_config)
+    close_task = MagicMock()
+    monkeypatch.setattr(train, "close_task", close_task)
+
+    with pytest.raises(FileNotFoundError, match="config missing"):
+        train.main("configs/missing.yaml", VALID_NAME, "debugging", "")
+
+    train.initialise_task.assert_not_called()
+    close_task.assert_not_called()
