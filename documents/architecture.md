@@ -55,12 +55,3 @@ How the files group into functional parts. Each module's docstrings describe the
 **Evaluation:** checkpoint (local or downloaded from ClearML) → model rebuilt from its saved config → same seed recreates the same data split → validation or test split run through the model → metrics, plots and report, logged to ClearML and saved to `outputs/`.
 
 **Prediction:** upload → preprocessing → ONNX model → top 5 labels with confidence → UI. Each ONNX model is exported from a trained `best_checkpoint`, uploaded to ClearML Models, and fetched into `deployment/model/<model ID>/` using the IDs in `model.lock.json`.
-
----
-
-## 4. Prediction feedback
-
-Users can flag incorrect predictions from either tab.
-Reports are stored locally as CSV files under `.gradio/flagged/single/` and `.gradio/flagged/batch/` and contain the model name, prediction results, confidence scores, flag reason and timestamp. Uploaded images and filenames are not retained.
-
-**Deployment limitation:** Render's free tier uses an ephemeral filesystem, so reports may be lost when the service restarts or is redeployed. Reliable feedback retention would require persistent storage.
