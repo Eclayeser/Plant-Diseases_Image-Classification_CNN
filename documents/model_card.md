@@ -188,7 +188,7 @@ The app is designed so that the user makes the decision:
 - It warns that the model is not confident, and asks for a clearer photo, when the highest probability is below 50%.
 - Both tabs state that the result is not a diagnosis, and the "Read more" panel asks users to confirm it with an agronomist or plant-health expert before any treatment.
 - A file that cannot be read or is too large produces an error message in place of a prediction.
-- After a prediction it shows three training photos of the predicted class, so the user can compare them with their own leaf.
+- After a prediction it shows three example photos of the predicted class, so the user can compare them with their own leaf.
 - A flag button on both tabs lets the user report a prediction they think is wrong.
 - The three models the app serves are pinned in `deployment/model.lock.json`. Changing them requires a reviewed pull request to `main` and a passing `deploy-check` workflow.
 
@@ -201,7 +201,7 @@ The app is public, requires no login and, like every Gradio app, also accepts AP
 | Threat | Status |
 |---|---|
 | Oversized or malformed uploads | Limited to 10 MB per file, 13 megapixels per photo and 20 files per batch |
-| Leaked credentials | The ClearML keys exist only as GitHub Actions secrets and Render environment variables, and none are in the repository |
+| Leaked credentials | No ClearML key is in the repository. The deployment reads its keys from GitHub Actions secrets and Render environment variables, and team members keep theirs in a local ClearML configuration file |
 | Malicious model files | The app runs ONNX files with ONNX Runtime and contains no PyTorch, so it loads no checkpoint files that can execute code |
 | Recovering training data from the models | Nothing private to recover: the training data is public and contains no personal data |
 | Tampered training data | Not audited; the public copy of the dataset was used as published |
@@ -223,12 +223,12 @@ The app is public, requires no login and, like every Gradio app, also accepts AP
 
 | Where | What is disclosed |
 |---|---|
-| In the app | A note that predictions come from AI models and can be wrong; "not a diagnosis" on both tabs; a "Read more" panel with the intended use, the training data, the 14 crops and the known limitations, linking to this card; after a prediction, three training photos of the predicted class; a notice on both tabs saying what a flag report saves |
+| In the app | A note that predictions come from AI models and can be wrong; "not a diagnosis" on both tabs; a "Read more" panel with the intended use, the training data, the 14 crops and the known limitations, linking to this card; after a prediction, three example photos of the predicted class; a notice on both tabs saying what a flag report saves |
 | In the repository | This card, the success criteria fixed before the test-set evaluation, a write-up of every experiment with its ClearML tasks, and all of the code |
 | Use of AI tools | Declared per file in `AI_USE.md` |
 | Kept in place by | `test_description_says_not_a_diagnosis` and `test_about_panel_explains_the_models` |
 
-Explainability is limited, because the models have between 1.0 and 11.2 million weights and cannot be interpreted by inspection. No explanation method such as LIME or SHAP is implemented, so the app does not show which part of the leaf led to a label. The user sees the five most likely classes with their probabilities and three training photos of the predicted class. The photos show what that class looks like and do not explain which part of the user's photo led to the label. Developers have a confusion matrix and per-class error rates for every evaluation, stored in ClearML and summarised in the write-ups. The probabilities come directly from the model, and their calibration was not checked, that is, whether predictions shown at 90% are correct nine times out of ten.
+Explainability is limited, because the models have between 1.0 and 11.2 million weights and cannot be interpreted by inspection. No explanation method such as LIME or SHAP is implemented, so the app does not show which part of the leaf led to a label. The user sees the five most likely classes with their probabilities and three example photos of the predicted class. The photos show what that class looks like and do not explain which part of the user's photo led to the label. Developers have a confusion matrix and per-class error rates for every evaluation, stored in ClearML and summarised in the write-ups. The probabilities come directly from the model, and their calibration was not checked, that is, whether predictions shown at 90% are correct nine times out of ten.
 
 ## Accountability
 
@@ -275,7 +275,7 @@ Doubling either the hours or the power keeps the estimate under 2 kg. Energy use
 |---|---|
 | Privacy against monitoring | A deployed model loses accuracy as the photos it receives drift away from its training data. Detecting this, or retraining on new data, needs the photos that users send, which the app deletes. Collecting photos with the user's consent would be one way to obtain them |
 | Accuracy against size | ResNet18 is about 1.5 points more accurate on the test split (98.82% against 97.31%) with about 11 times the parameters of the Wider+Deeper CNN |
-| Overall accuracy against fairness | Training optimised overall accuracy without class weights, and the smallest classes have the lowest recall (see Fairness) |
+| Overall accuracy against fairness | Training used no class weights, and on average the classes with fewer than 100 test photos have a lower recall than the rest, although they are not always the weakest (see Fairness). The effect of class weights was not tested |
 
 ## References
 
