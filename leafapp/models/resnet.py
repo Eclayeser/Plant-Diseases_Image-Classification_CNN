@@ -1,3 +1,5 @@
+"""Adapt ResNet18 to the dataset's classes."""
+
 from torch import nn
 from torchvision import models
 

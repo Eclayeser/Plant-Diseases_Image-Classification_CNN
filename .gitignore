@@ -11,3 +11,5 @@ coverage.xml
 .DS_Store
 .gradio/
 deployment/model/
+app/*.pyi
+app/class_examples/

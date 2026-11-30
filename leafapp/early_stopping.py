@@ -1,5 +1,4 @@
-# Decides when to stop training early, once the validation loss stops improving.
-
+"""Track validation loss and decide when training should stop."""
 
 class EarlyStopping:
     """

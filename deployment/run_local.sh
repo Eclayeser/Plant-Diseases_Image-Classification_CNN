@@ -14,13 +14,18 @@ if [[ ! -x "$PYTHON" ]]; then
     exit 1
 fi
 
-# Download the model pinned in deployment/model.lock.json (quick when cached).
-if ! "$PYTHON" -m scripts.fetch_model_from_clearml; then
+# Download the models pinned in deployment/model.lock.json (quick when cached).
+if ! "$PYTHON" -m scripts.fetch_models_from_clearml; then
     echo "Error: model download failed. Check your ClearML credentials (clearml.conf)."
     exit 1
 fi
 
+# Download the example images pinned in deployment/class_examples.lock.json.
+if ! "$PYTHON" -m scripts.fetch_class_examples_from_clearml; then
+    echo "Error: example image download failed. Check your ClearML credentials (clearml.conf)."
+    exit 1
+fi
+
 echo "Starting local deployment..."
-echo "URL: http://localhost:8080"
 
 exec "$PYTHON" -m app.app

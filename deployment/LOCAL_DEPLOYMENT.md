@@ -1,6 +1,6 @@
 # SGP-5 — Local Deployment
 
-Runs the Gradio interface with the deployed ONNX model at http://localhost:8080.
+Runs the Gradio interface with the deployed ONNX models at http://localhost:8080 by default.
 
 ## Requirements
 
@@ -8,9 +8,11 @@ Runs the Gradio interface with the deployed ONNX model at http://localhost:8080.
 - On macOS: Apple Silicon and macOS 14 or later (the pinned `onnxruntime` has no wheels for older Macs)
 - ClearML credentials in `clearml.conf` (see [Running ClearML](../README.md#running-clearml))
 
-The model is not stored in the repository. The scripts download the model
-pinned in `deployment/model.lock.json` from ClearML, which is the same model
-as the cloud deployment.
+The models and the example images shown after a prediction are not stored in
+the repository. The scripts download the models pinned in
+`deployment/model.lock.json` and the images pinned in
+`deployment/class_examples.lock.json` from ClearML. They are the same as in
+the cloud deployment.
 
 ## macOS / Linux
 
@@ -45,21 +47,20 @@ For subsequent runs:
 .\deployment\run_local.ps1
 ```
 
-Open http://localhost:8080 in your browser.
+Open the local URL printed by Gradio in your browser.
 
 ## Trying a model that is not deployed yet
 
-`run_local` always downloads the pinned model again, which would replace your
-own export. To try a new export, run the app directly instead:
+The local launchers download the models registered in `deployment/model.lock.json`.
 
-```bash
-python -m scripts.export_onnx --task-id <training task ID>
-python -m app.app
-```
+To test an unpublished model without modifying the deployed models, follow the [model export and preview instructions](../README.md#changing-the-deployed-model).
 
-The export needs the full `requirements.txt`, because it uses torch.
+The export requires the full `requirements.txt`, because it uses torch.
+
+Run `python -m scripts.fetch_class_examples_from_clearml`
+if you also want the example images after a prediction.
 
 ## Notes
 
 - Stop the server with Ctrl+C.
-- If port 8080 is already occupied, stop the other application first.
+- To use another port, set `$env:PORT = "9090"` in PowerShell or `export PORT=9090` in Bash before running either launcher.
