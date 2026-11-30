@@ -33,7 +33,7 @@ Integration tests check how different parts of the project work together.
 | ClearML tracking | To check metric logging, checkpoint handling and task management. |
 | ONNX export preparation | To make sure the model uses the correct normalisation when exported to ONNX. |
 | App warnings and errors | To make sure users see a clear message when no leaf is found, confidence is low or a file cannot be read. |
-| Batch prediction | To make sure each image gets one row and unreadable files are skipped. |
+| Batch prediction | To make sure each image gets one row and an unreadable file gets an error row without stopping the batch. |
 | Model selection | To make sure every model in `model.lock.json` is loaded and the selected one makes the prediction. |
 | Flag reports | To make sure a flag saves only the prediction text, flag and timestamp. |
 | Training failure handling | To make sure available checkpoints are preserved and the ClearML task is marked as failed when training fails. |
