@@ -589,6 +589,11 @@ Approximate share of AI-generated code: 60%.
 - Claude helped plan the structure and drafted the text from our results and the lecture material. I decided the final thresholds and what to include, and reviewed the text over several rounds of revisions.
 - Approximate share of AI-generated text: 70%
 
+## documents/model_card.md (SGP-83, Illia Putintsev)
+
+- Claude drafted the text and the tables from our evaluation reports, experiment write-ups and the lecture material. I set the direction for the structure and content, reviewed, revised and rewrote part of the text.
+- Approximate share of AI-generated text: 70%
+
 ## leafapp/corruptions.py, leafapp/eval_plots.py, scripts/evaluate_robustness.py, scripts/save_corruption_examples.py, tests, documents/experiments/SGP-74 (SGP-74, Mario Cavicchioli)
 - Claude helped me deciding the robustness design (corruptions applied before normalisation, three severities, a reusable transform in `leafapp/` plus a script) and gave the code skeletons; I filled in the gaps and reviewed when necessary, and suggested the corruption example grid.
 - Tests: written by Claude, reviewed and run by me; I found and fixed the blur test's image size after it failed.
