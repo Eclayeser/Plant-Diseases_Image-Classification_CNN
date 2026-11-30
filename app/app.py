@@ -48,6 +48,7 @@ SHARED_SETTINGS = {  # settings used by both tabs
     "flagging_mode": "never",
     "delete_cache": UPLOAD_CLEANUP,
     "article": ABOUT_MODELS,
+    "analytics_enabled": False,  # send no usage statistics or version checks to Gradio
 }
 
 def prediction_chart_html(names, percents):
@@ -439,6 +440,7 @@ def build_deployed_ui(model_dir=None):
     demo = gr.TabbedInterface(
         list(build_deployed_interfaces(model_dir)),
         tab_names=["Single image", "Batch prediction"],
+        analytics_enabled=False,  # TabbedInterface does not take this setting from its tabs
     )
     demo.title = APP_TITLE  # browser tab title, otherwise it says "Gradio"
     demo.delete_cache = UPLOAD_CLEANUP  # TabbedInterface does not take this setting from its tabs
