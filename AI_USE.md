@@ -638,3 +638,8 @@ Approximate share of AI-generated code: 60%.
 - AI assisted with regression tests, refactoring flagging callbacks, and debugging.
 - I manually verified single-image flagging and ran the automated tests.
 - Approximate share of AI-generated code: 40%
+
+## app/app.py, app/components.py, leafapp/data.py, leafapp/eval_functions.py, leafapp/eval_plots.py, leafapp/models/, scripts/save_example_images.py, scripts/save_corruption_examples.py (SGP-102, Illia Putintsev)
+
+- Claude found the hardcoded values, proposed the constant names and wrote the changes. I reviewed the changes and ran the tests.
+- Approximate share of AI-generated code: 100% of the changed lines
