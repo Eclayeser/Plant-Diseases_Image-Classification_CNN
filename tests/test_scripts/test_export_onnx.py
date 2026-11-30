@@ -1,12 +1,14 @@
 """Check the ONNX export: its arguments, input normalisation, parity check and ClearML upload."""
 
 import copy
+import json
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
 import torch
 from torch import nn
+from torchvision import transforms
 
 from leafapp.checkpoints import load_checkpoint, save_checkpoint
 from leafapp.config import LABELS_FILE, MODEL_CONFIG_FILE, MODEL_DIR, MODEL_FILE
@@ -19,16 +21,24 @@ from tests.shared_helpers import FAKE_CLASS_NAMES, FAKE_IMAGE_SIZE, VALID_NAME, 
 TASK_ID = "abc123def456"
 
 
-@pytest.fixture
-def tiny_checkpoint(tmp_path, monkeypatch):
-    """Save a tiny untrained checkpoint and make the script download it from a fake ClearML task."""
+def patch_tiny_checkpoint(tmp_path, monkeypatch, data=None):
+    """Save a tiny untrained checkpoint and make the script download it from a fake ClearML task.
+
+    data adds settings to the checkpoint's data config. Without it the config has no
+    normalize setting, like a checkpoint saved before that setting existed.
+    """
     checkpoint_path = tmp_path / "tiny_best.pt"
-    cfg = make_train_cfg(tmp_path, data={"normalize": "none"}, model={"channels": [8]})
+    cfg = make_train_cfg(tmp_path, data=data, model={"channels": [8]})
     save_checkpoint(checkpoint_path, make_tiny_model(), cfg, FAKE_CLASS_NAMES, history_metrics={})
     training_task = SimpleNamespace(name="BasicCNN - tiny", id=TASK_ID)
     monkeypatch.setattr(export_onnx, "get_task", lambda task_id: training_task)
     monkeypatch.setattr(export_onnx, "download_checkpoint", lambda task, artifact: checkpoint_path)
     return checkpoint_path, training_task
+
+
+@pytest.fixture
+def tiny_checkpoint(tmp_path, monkeypatch):
+    return patch_tiny_checkpoint(tmp_path, monkeypatch)
 
 
 @pytest.mark.parametrize("normalize, mean, std", [
@@ -37,10 +47,11 @@ def tiny_checkpoint(tmp_path, monkeypatch):
     ("plant_village", PLANT_VILLAGE_MEAN, PLANT_VILLAGE_STD),
 ])
 def test_build_export_model_prepends_normalization(normalize, mean, std):
-    x = torch.rand(1, 3, 8, 8)
-    out = build_export_model(nn.Identity(), normalize)(x)
-    expected = (x - torch.tensor(mean).view(1, 3, 1, 1)) / torch.tensor(std).view(1, 3, 1, 1)
-    assert torch.allclose(out, expected)
+    x = torch.rand(1, 3, FAKE_IMAGE_SIZE, FAKE_IMAGE_SIZE)
+    model = make_tiny_model().eval()
+    out = build_export_model(model, normalize)(x)
+    normalised = (x - torch.tensor(mean).view(1, 3, 1, 1)) / torch.tensor(std).view(1, 3, 1, 1)
+    assert torch.allclose(out, model(normalised), atol=1e-6), "The export should normalise, then run the model"
 
 
 def test_build_export_model_without_normalization_leaves_input_unchanged():
@@ -87,6 +98,21 @@ def test_check_parity_rejects_a_model_that_differs_from_the_onnx_file(tiny_check
     check_parity(model, out_dir / MODEL_FILE, sample)  # the exported model matches its own ONNX file
     with pytest.raises(ValueError, match="ONNX output differs from PyTorch"):
         check_parity(different, out_dir / MODEL_FILE, sample)
+
+
+@pytest.mark.filterwarnings("ignore::torch.jit.TracerWarning")  # it notes that the mean and std become constants
+def test_main_puts_the_checkpoint_normalisation_into_the_onnx_graph(tmp_path, monkeypatch):
+    checkpoint_path, _ = patch_tiny_checkpoint(tmp_path, monkeypatch, data={"normalize": "plant_village"})
+    out_dir = tmp_path / "export"
+
+    export_onnx.main(TASK_ID, out_dir=out_dir)
+
+    model = load_checkpoint(checkpoint_path)[0]
+    normalise_then_model = nn.Sequential(transforms.Normalize(PLANT_VILLAGE_MEAN, PLANT_VILLAGE_STD), model)
+    pixels = torch.rand(1, 3, FAKE_IMAGE_SIZE, FAKE_IMAGE_SIZE)  # values from 0 to 1, as the app sends them
+    check_parity(normalise_then_model, out_dir / MODEL_FILE, pixels)  # raises if the ONNX file gives other scores
+    model_config = json.loads((out_dir / MODEL_CONFIG_FILE).read_text())
+    assert model_config["normalization_in_graph"] == "plant_village"
 
 
 def test_main_uploads_the_exported_files_when_asked(tiny_checkpoint, tmp_path, monkeypatch, capsys):

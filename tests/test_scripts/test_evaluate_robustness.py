@@ -85,6 +85,30 @@ def test_evaluate_setting_returns_the_metrics_for_one_corruption():
     assert all(0.0 <= value <= 1.0 for value in metrics.values()), "Metrics should be fractions"
     assert metrics["top-5-accuracy"] == 1.0, "With 5 classes the right one is always in the top 5"
 
+
+def test_evaluate_setting_applies_its_corruption_and_the_checkpoint_normalisation(monkeypatch):
+    images = [Image.new("RGB", (40, 40), color=(30 * i, 120, 60)) for i in range(5)]
+    dataset = Dataset.from_dict({"image": images, "label": [0, 1, 2, 3, 4]})
+    real_make_corrupted_transform = evaluate_robustness.make_corrupted_transform
+    transforms_made = []
+
+    def recording_make_corrupted_transform(*settings):
+        transforms_made.append(settings)
+        return real_make_corrupted_transform(*settings)
+
+    monkeypatch.setattr(evaluate_robustness, "make_corrupted_transform", recording_make_corrupted_transform)
+    normalised = {"data": {"image_size": 32, "batch_size": 2, "normalize": "plant_village"}}
+    older_checkpoint = {"data": {"image_size": 32, "batch_size": 2}}  # saved before normalize was a setting
+
+    for config, name, severity in [(normalised, "blur", 2), (older_checkpoint, "none", 0)]:
+        evaluate_setting(make_tiny_model(), dataset, config, FAKE_CLASS_NAMES, torch.device("cpu"), name, severity)
+
+    assert transforms_made == [
+        (32, "plant_village", "blur", 2),
+        (32, False, None, 0),  # the clean setting has no corruption
+    ]
+
+
 def test_main_evaluates_every_setting_and_saves_the_results(monkeypatch, tmp_path):
     task = patch_robustness_run(monkeypatch, tmp_path)
     real_evaluate_setting = evaluate_robustness.evaluate_setting
