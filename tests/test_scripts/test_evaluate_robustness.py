@@ -1,11 +1,16 @@
 """Check robustness evaluation settings, metrics and CSV output."""
 
 import csv
+from types import SimpleNamespace
+from unittest.mock import MagicMock
 
+import pytest
 import torch
 from datasets import Dataset
 from PIL import Image
 
+from leafapp.checkpoints import save_checkpoint
+from scripts import evaluate_robustness
 from scripts.evaluate_robustness import (
     add_accuracy_drops,
     corruption_settings,
@@ -13,7 +18,28 @@ from scripts.evaluate_robustness import (
     parse_args,
     save_results,
 )
-from tests.shared_helpers import FAKE_CLASS_NAMES, VALID_NAME, make_tiny_model
+from tests.shared_helpers import FAKE_CLASS_NAMES, VALID_NAME, make_tiny_model, make_train_cfg
+
+TASK_ID = "abc123def456"
+
+
+def patch_robustness_run(monkeypatch, tmp_path):
+    """Make main use a tiny checkpoint, five fake photos per split and a fake ClearML task."""
+    checkpoint_path = tmp_path / "tiny_best.pt"
+    cfg = make_train_cfg(tmp_path, model={"channels": [8]})
+    save_checkpoint(checkpoint_path, make_tiny_model(), cfg, FAKE_CLASS_NAMES, history_metrics={})
+    images = [Image.new("RGB", (40, 40), color=(30 * i, 120, 60)) for i in range(5)]
+    photos = Dataset.from_dict({"image": images, "label": [0, 1, 2, 3, 4]})
+    task = MagicMock()
+    monkeypatch.setattr(evaluate_robustness, "get_task", lambda task_id: SimpleNamespace(name="Wider CNN"))
+    monkeypatch.setattr(evaluate_robustness, "download_checkpoint", lambda training_task, artifact: checkpoint_path)
+    monkeypatch.setattr(evaluate_robustness, "load_subset", MagicMock(return_value="rows"))
+    monkeypatch.setattr(evaluate_robustness, "split", MagicMock(return_value=(None, photos, photos)))
+    monkeypatch.setattr(evaluate_robustness, "initialise_task", MagicMock(return_value=(task, {})))
+    monkeypatch.setattr(evaluate_robustness, "upload_file", MagicMock())
+    monkeypatch.setattr(evaluate_robustness, "close_task", MagicMock())
+    monkeypatch.setattr(evaluate_robustness, "RESULTS_DIR", tmp_path / "robustness")
+    return task
 
 
 def test_settings_start_with_clean_then_every_severity():
@@ -58,3 +84,51 @@ def test_evaluate_setting_returns_the_metrics_for_one_corruption():
     assert set(metrics) == {"accuracy", "top-5-accuracy", "f1"}
     assert all(0.0 <= value <= 1.0 for value in metrics.values()), "Metrics should be fractions"
     assert metrics["top-5-accuracy"] == 1.0, "With 5 classes the right one is always in the top 5"
+
+def test_main_evaluates_every_setting_and_saves_the_results(monkeypatch, tmp_path):
+    task = patch_robustness_run(monkeypatch, tmp_path)
+    real_evaluate_setting = evaluate_robustness.evaluate_setting
+    dataset_sizes = []
+
+    def recording_evaluate_setting(model, dataset, *args):
+        dataset_sizes.append(len(dataset))
+        return real_evaluate_setting(model, dataset, *args)
+
+    monkeypatch.setattr(evaluate_robustness, "evaluate_setting", recording_evaluate_setting)
+
+    evaluate_robustness.main(TASK_ID, "validation", ["blur"], 3, VALID_NAME, "debugging", "")
+
+    evaluate_robustness.load_subset.assert_called_once_with(1.0, 0)  # the checkpoint's fraction and seed
+    evaluate_robustness.split.assert_called_once_with("rows", 0)
+    assert dataset_sizes == [3, 3, 3, 3], "--limit keeps only the first 3 photos for every setting"
+    results_path = tmp_path / "robustness" / "wider-cnn_abc123_robustness_validation.csv"
+    with open(results_path, newline="", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+    assert [(row["corruption"], row["severity"]) for row in rows] == [
+        ("none", "0"), ("blur", "1"), ("blur", "2"), ("blur", "3"),
+    ]
+    assert rows[0]["accuracy_drop"] == "0.0"
+    task_settings = evaluate_robustness.initialise_task.call_args.kwargs
+    assert task_settings["task_name"] == "BasicCNN - wider-cnn_abc123_robustness_validation"
+    assert task_settings["config"]["robustness"] == {
+        "task_id": TASK_ID, "split": "validation", "corruptions": ["blur"], "limit": 3,
+    }
+    assert "@split:validation" in task_settings["tags"]
+    assert task.get_logger.return_value.report_scalar.call_count == 12, "3 metrics for each of the 4 settings"
+    evaluate_robustness.upload_file.assert_called_once_with(task, results_path, "robustness_results")
+    evaluate_robustness.close_task.assert_called_once_with(task)
+
+
+def test_main_marks_the_task_failed_when_an_evaluation_fails(monkeypatch, tmp_path):
+    task = patch_robustness_run(monkeypatch, tmp_path)
+
+    def broken_evaluate_setting(*args):
+        raise RuntimeError("evaluation failed")
+
+    monkeypatch.setattr(evaluate_robustness, "evaluate_setting", broken_evaluate_setting)
+
+    with pytest.raises(RuntimeError, match="evaluation failed"):
+        evaluate_robustness.main(TASK_ID, "test", ["blur"], None, VALID_NAME, "debugging", "")
+
+    evaluate_robustness.upload_file.assert_not_called()
+    evaluate_robustness.close_task.assert_called_once_with(task, failed=True, message="evaluation failed")
