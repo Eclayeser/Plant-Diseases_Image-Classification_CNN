@@ -643,3 +643,8 @@ Approximate share of AI-generated code: 60%.
 
 - Claude found the hardcoded values, proposed the constant names and wrote the changes. I reviewed the changes and ran the tests.
 - Approximate share of AI-generated code: 100% of the changed lines
+
+## app/app.py, tests/test_app.py, documents/model_card.md (SGP-103, Illia Putintsev)
+
+- Claude found the bug while reviewing the code, wrote the fix and the test, and updated the privacy row of the model card. I reviewed the changes and ran the tests.
+- Approximate share of AI-generated code: 100% of the changed lines
