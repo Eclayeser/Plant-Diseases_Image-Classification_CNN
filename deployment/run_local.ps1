@@ -11,7 +11,7 @@ if (-not (Test-Path $python)) {
     exit 1
 }
 
-# Download the model pinned in deployment/model.lock.json (quick when cached).
+# Download the models pinned in deployment/model.lock.json (quick when cached).
 & $python -m scripts.fetch_models_from_clearml
 
 if ($LASTEXITCODE -ne 0) {

@@ -129,6 +129,53 @@ def calculate_per_class_metrics(
     return (per_class_dict, per_class_to_print)
 
 
+LABEL_METRICS = {
+    "accuracy": calculate_accuracy,
+    "precision": calculate_precision,
+    "f1": calculate_f1_score,
+    "recall": calculate_recall,
+}
+TOP_K_METRICS = {"top-3-accuracy": 3, "top-5-accuracy": 5}
+
+
+def collect_logits(
+        model: nn.Module,
+        loader: DataLoader,
+        device: torch.device | str,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+    """Run the model over the loader and return all logits and true labels on the CPU."""
+    model.eval()
+    logits_batches, labels_batches = [], []
+    with torch.no_grad():
+        for batch in loader:
+            images, labels = batch["pixels"].to(device), batch["label"].to(device)
+            logits_batches.append(model(images).cpu())
+            labels_batches.append(labels.cpu())
+
+    if not logits_batches:
+        raise ValueError("The loader produced no samples, so the metrics can't be computed")
+    return torch.cat(logits_batches), torch.cat(labels_batches)
+
+
+def calculate_one_metric(
+        metric: str,
+        true_labels: torch.Tensor,
+        logits: torch.Tensor,
+        predicted_labels: torch.Tensor,
+        class_names: list[str],
+    ) -> Any:
+    """Compute one named metric from the collected labels and logits."""
+    if metric in LABEL_METRICS:
+        return LABEL_METRICS[metric](true_labels, predicted_labels)
+    if metric in TOP_K_METRICS:
+        return calculate_top_k_accuracy(true_labels, logits, TOP_K_METRICS[metric])
+    if metric == "per-class-metrics":
+        return calculate_per_class_metrics(true_labels, predicted_labels, class_names)
+    if metric == "confusion-matrix":
+        return calculate_confusion_matrix(true_labels, predicted_labels, class_names)
+    raise ValueError(f"{metric} metric is not recognised")
+
+
 def calculate_metrics_per_loader(
         model: nn.Module,
         loader: DataLoader,
@@ -147,66 +194,20 @@ def calculate_metrics_per_loader(
         A dictionary of requested metrics, with "loss" when a criterion is
         supplied. "per-class-metrics" contains (report_dict, printable_report).
     """
-    final_metrics = {}
     if metrics_list is None and criterion is None:
-            # avoid the run as no metrics were requested
-            return final_metrics
+        return {}  # nothing was requested, so the model is not run
 
-    model.eval()
-    logits_batches, labels_batches = [], []
+    logits, true_labels = collect_logits(model, loader, device)
 
-    calc_dispatcher = {
-        "accuracy": calculate_accuracy,
-        "precision": calculate_precision,
-        "f1": calculate_f1_score,
-        "recall": calculate_recall,
-    }
-    other_accepted_metrics = [
-        "top-3-accuracy",
-        "top-5-accuracy",
-        "per-class-metrics",
-        "confusion-matrix"
-    ]
-
-    with torch.no_grad():
-        for batch in loader:
-            images, labels = batch["pixels"], batch["label"]
-            images, labels = images.to(device), labels.to(device)
-
-            logits = model(images)
-
-            logits_batches.append(logits.cpu())
-            labels_batches.append(labels.cpu())
-            
-
-    if not logits_batches:
-        raise ValueError("The loader produced no samples, so the metrics can't be computed")
-
-    final_logits = torch.cat(logits_batches)
-    true_labels = torch.cat(labels_batches)
-
-    # calculate loss with regard to provided criterion
+    final_metrics = {}
     if criterion is not None:
-        final_metrics["loss"] = criterion(final_logits, true_labels).item()
+        final_metrics["loss"] = criterion(logits, true_labels).item()
 
-    # calculate other metrics
-    if metrics_list is not None:
-        predicted_labels = final_logits.argmax(dim=1)
-
-        for metric in metrics_list:
-            if metric in calc_dispatcher:
-                final_metrics[metric] = calc_dispatcher[metric](true_labels, predicted_labels)
-            elif metric in other_accepted_metrics:
-                if metric.startswith("top-") and metric.endswith("-accuracy"):
-                    final_metrics[metric] = calculate_top_k_accuracy(true_labels, final_logits, int(metric.split("-")[1]))
-                elif metric == "per-class-metrics":
-                    final_metrics[metric] = calculate_per_class_metrics(true_labels, predicted_labels, class_names)
-                elif metric == "confusion-matrix":
-                    final_metrics[metric] = calculate_confusion_matrix(true_labels, predicted_labels, class_names)
-                
-            else:
-                raise ValueError(f"{metric} metric is not recognised")
-
+    predicted_labels = logits.argmax(dim=1)
+    for metric in metrics_list or []:
+        final_metrics[metric] = calculate_one_metric(
+            metric, true_labels, logits, predicted_labels, class_names
+        )
     return final_metrics
 
 def collect_misclassified_images(model, loader, device, wanted_pairs, max_images=16):

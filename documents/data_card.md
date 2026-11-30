@@ -68,7 +68,7 @@ The table gives the per-class image counts in each partition.
 
 The stratified partition keeps each class's share close to the full-data share; small count differences are expected because images cannot be split fractionally. 
 
-The notebook plots the four shares per class and checks that the largest train/validation/test deviation from the full-data share is under0.2 percentage points.
+The notebook plots the four shares per class and checks that the largest train/validation/test deviation from the full-data share is under 0.2 percentage points.
 
 ## Preprocessing/preparation and augmentation
 

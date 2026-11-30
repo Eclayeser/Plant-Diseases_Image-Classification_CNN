@@ -17,6 +17,7 @@ Unit tests check individual functions and components.
 | Normalisation statistics | To make sure the mean and standard deviation are calculated only from the training images, without augmentation or normalisation. |
 | Command-line arguments | To make sure training and evaluation accept valid arguments and reject invalid ones. |
 | Softmax and top-k predictions | To make sure prediction probabilities are calculated and sorted correctly. |
+| Robustness corruptions | To make sure each corruption keeps the image shape and pixel range and gets stronger with severity. |
 
 ## Integration Testing
 
@@ -31,7 +32,10 @@ Integration tests check how different parts of the project work together.
 | Examples of the top prediction | To make sure the app shows images of the top class (none when no leaf is found), and that fetching them keeps the old images if ClearML fails. |
 | ClearML tracking | To check metric logging, checkpoint handling and task management. |
 | ONNX export preparation | To make sure the model uses the correct normalisation when exported to ONNX. |
-| App warnings and errors | To make sure users see a clear message when no leaf is found or a file cannot be read. |
+| App warnings and errors | To make sure users see a clear message when no leaf is found, confidence is low or a file cannot be read. |
+| Batch prediction | To make sure each image gets one row and an unreadable file gets an error row without stopping the batch. |
+| Model selection | To make sure every model in `model.lock.json` is loaded and the selected one makes the prediction. |
+| Flag reports | To make sure a flag saves only the prediction text, flag and timestamp. |
 | Training failure handling | To make sure available checkpoints are preserved and the ClearML task is marked as failed when training fails. |
 
 The pytest tests do not need the full dataset, a GPU or a connection to ClearML. They mainly use small test images, fake models and fake ClearML objects. We use pytest's `monkeypatch` to replace slow or external parts and `tmp_path` to create temporary files. This keeps the tests fast.
@@ -49,11 +53,11 @@ Two GitHub Actions workflows run on every push:
 | Workflow | What it does | Why |
 |---|---|---|
 | `tests.yml` | Runs all pytest tests with coverage on Python 3.12 (CPU only). | To catch broken code before it is merged. |
-| `deploy-check.yml` | Installs only the deployment requirements, checks that torch is not installed, downloads the real model and example images from ClearML, makes one prediction with the app and checks that every leaf class has 3 readable example images. | To check that the app works with the real model, images and deployment dependencies. |
+| `deploy-check.yml` | Installs only the deployment requirements, checks that torch is not installed, downloads every model in `model.lock.json` and the example images from ClearML, makes a single and a batch prediction with each model and checks that every leaf class has 3 readable example images. | To check that the app works with the real models, images and deployment dependencies. |
 
 ## System Testing
 
-The complete application should also be tested manually by uploading leaf images, selecting example images and checking the prediction results, the examples of the top prediction and error messages.
+The complete application should also be tested manually by uploading leaf images, selecting example images, switching between models, uploading several images in the batch tab, flagging a prediction and checking the prediction results, the examples of the top prediction, warnings and error messages.
 
 This helps us check the user experience, which is not fully covered by automated tests.
 
@@ -73,6 +77,6 @@ Run tests with code coverage:
 
 `python -m pytest tests/ --cov --cov-report=term-missing`
 
-As of 25 November 2026, all 160 pytest tests passed, with 92% code coverage for `leafapp/` and `app/`. `train.py`, `evaluate.py` and some scripts in `scripts/` have tests but are not included in the coverage measurement.
+As of 30 November 2026, all 311 pytest tests passed, with 100% code coverage for `leafapp/` and `app/`. `train.py`, `evaluate.py` and some scripts in `scripts/` have tests but are not included in the coverage measurement.
 
 New features and bug fixes should include relevant tests to prevent existing functionality from breaking.

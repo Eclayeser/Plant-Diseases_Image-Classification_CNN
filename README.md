@@ -57,7 +57,7 @@ The ClearML links need access to Pumpkin Jr's workspace. The live app runs the m
 | `configs/` | YAML configs for every training run (data, model and hyperparameters) |
 | `app/` | Gradio web app (single image and batch prediction) |
 | `scripts/` | ONNX export, model download from ClearML, example images |
-| `deployment/`, `render.yaml` | Model pinned for deployment, local run scripts and the Render configuration |
+| `deployment/`, `render.yaml` | Models pinned for deployment, local run scripts and the Render configuration |
 | `tests/`, `.github/workflows/` | Pytest suite and CI (`tests.yml`, `deploy-check.yml`) |
 
 See [`documents/architecture.md`](documents/architecture.md) for how these parts connect.
@@ -199,7 +199,7 @@ See [`documents/testing.md`](documents/testing.md) for what is tested at each le
 ## Deployment
 
 There are two ways to run the app. Both serve `app/app.py` with the same ONNX
-model, pinned in `deployment/model.lock.json`, and the same example images,
+models, pinned in `deployment/model.lock.json`, and the same example images,
 pinned in `deployment/class_examples.lock.json`. Both are downloaded from
 ClearML. Both need ClearML credentials (see [Running ClearML](#running-clearml)).
 
@@ -219,7 +219,7 @@ bash deployment/setup_and_run.sh
 bash deployment/run_local.sh
 ```
 
-Each run downloads the pinned model and example images, then starts the app. For more detail, see
+Each run downloads the pinned models and example images, then starts the app. For more detail, see
 the [Local Deployment Guide](deployment/LOCAL_DEPLOYMENT.md).
 
 ### Option 2: Cloud on Render 
@@ -231,7 +231,7 @@ Live at: https://plant-disease-classifier-4r08.onrender.com
   `render.yaml`. Merges that only change Markdown files, `documents/`,
   `configs/` or `tests/` don't redeploy.
 - Render installs `requirements-deploy.txt` (no torch), downloads the pinned
-  model and example images and runs `python -m app.app`. The configuration is in `render.yaml`.
+  models and example images and runs `python -m app.app`. The configuration is in `render.yaml`.
 - If a build fails, the previous version stays live.
 - On the free tier, the app sleeps after 15 minutes without visitors, and the
   first visit after that takes about a minute.
