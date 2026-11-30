@@ -14,7 +14,6 @@ from app.app import LOW_CONFIDENCE_MESSAGE, LOW_CONFIDENCE_THRESHOLD
 from leafapp.predict import LeafClassifier
 
 import json
-from pathlib import Path
 
 class FakeClassifier:
     """Stands in for LeafClassifier and returns fixed predictions."""
