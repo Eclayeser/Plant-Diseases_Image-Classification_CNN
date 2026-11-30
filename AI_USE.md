@@ -648,3 +648,8 @@ Approximate share of AI-generated code: 60%.
 
 - Claude found the bug while reviewing the code, wrote the fix and the test, and updated the privacy row of the model card. I reviewed the changes and ran the tests.
 - Approximate share of AI-generated code: 100% of the changed lines
+
+## tests/test_train.py, tests/test_evaluate.py, tests/test_scripts/, pyproject.toml, .github/workflows/tests.yml (SGP-104, Illia Putintsev)
+
+- Claude measured the coverage of the entry points and scripts, wrote the 24 new tests and the coverage settings, and updated the figures in `documents/testing.md` and `README.md`. I reviewed the changes and ran the tests.
+- Approximate share of AI-generated code: 100% of the changed lines
