@@ -646,5 +646,5 @@ Approximate share of AI-generated code: 60%.
 
 ## app/app.py, tests/test_app.py, documents/model_card.md (SGP-103, Illia Putintsev)
 
-- Claude found the bug while reviewing the code, wrote the fix and the test, and updated the privacy row of the model card. I reviewed the changes and ran the tests.
+- Claude found the bug while reviewing the code, wrote the fix and the test, and updated the privacy row of the model card. After Mark's review it also made the batch tab use a photo with damaged EXIF data unturned, as the single-image tab does, with a test. I reviewed the changes and ran the tests.
 - Approximate share of AI-generated code: 100% of the changed lines

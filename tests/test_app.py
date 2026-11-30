@@ -1,6 +1,7 @@
 """Test the Gradio interface, upload handling and displayed predictions."""
 
 import runpy
+import struct
 import sys
 
 import gradio as gr
@@ -498,6 +499,38 @@ def test_predict_batch_skips_unreadable_files(tmp_path):
 
 EXIF_ORIENTATION_TAG = 0x0112
 EXIF_ROTATE_90 = 6  # the stored pixels must be turned 90 degrees to show the photo upright
+
+
+def exif_with_rotation_and_damaged_width():
+    """EXIF data with a rotation tag, and the image width stored as text, which Pillow can't write back."""
+    width_as_text = struct.pack("<HHL4s", 0x0100, 2, 4, b"abc\x00")  # tag, type 2 (text), length, value
+    rotation = struct.pack("<HHLHH", EXIF_ORIENTATION_TAG, 3, 1, EXIF_ROTATE_90, 0)  # type 3 (whole number)
+    entries = struct.pack("<H", 2) + width_as_text + rotation + struct.pack("<L", 0)
+    return b"Exif\x00\x00" + b"II*\x00" + struct.pack("<L", 8) + entries
+
+
+@pytest.mark.filterwarnings("ignore:Failed to transpose image")  # Gradio's own warning about this photo
+def test_both_tabs_use_a_photo_with_damaged_exif_data_unturned(tmp_path, caplog):
+    """Pillow can't turn a photo whose EXIF data is damaged, so both tabs predict on it as it is.
+
+    The batch must not stop: the photo after it still gets its row.
+    """
+    damaged = tmp_path / "damaged.jpg"
+    Image.new("RGB", (300, 200), "green").save(damaged, exif=exif_with_rotation_and_damaged_width())
+    good = save_leaf_image(tmp_path, "good.jpg")
+    classifier = FakeClassifier(PREDICTIONS)
+
+    single_image = build_ui(classifier).input_components[0].preprocess(ImageData(path=str(damaged)))
+    rows = predict_batch(classifier, [str(damaged), str(good)])
+    batch_image, _ = classifier.calls[0]
+
+    assert single_image.size == (300, 200)
+    assert batch_image.size == (300, 200)
+    assert rows == [
+        ["damaged.jpg", "Tomato - Leaf Mold", "60.0%"],
+        ["good.jpg", "Tomato - Leaf Mold", "60.0%"],
+    ]
+    assert "Could not apply a photo's EXIF rotation tag" in caplog.text
 
 
 def test_both_tabs_turn_a_rotated_phone_photo_upright(tmp_path):
