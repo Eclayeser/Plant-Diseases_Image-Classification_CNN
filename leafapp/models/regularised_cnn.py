@@ -1,5 +1,6 @@
 """Extend the baseline CNN with dropout or batch normalisation."""
 
+from leafapp.data import DEFAULT_IMAGE_SIZE, NUM_CLASSES
 from leafapp.models import cnn
 
 
@@ -8,9 +9,9 @@ class RegularisedCNN(cnn.BasicCNN):
 
     def __init__(
         self,
-        num_classes=39,
-        channels=(16, 32, 64),
-        image_size=128,
+        num_classes=NUM_CLASSES,
+        channels=cnn.DEFAULT_CHANNELS,
+        image_size=DEFAULT_IMAGE_SIZE,
         *,
         regularisation,
         dropout_p=cnn.DEFAULT_DROPOUT_P,

@@ -5,6 +5,7 @@ from torchvision import transforms
 from torch.utils.data import DataLoader
 
 DATASET_NAME = "DScomp380/plant_village"
+NUM_CLASSES = 39  # labels in plant_village, including the class for photos without a leaf
 DEFAULT_FRACTION = 0.2
 DEFAULT_IMAGE_SIZE = 128
 DEFAULT_BATCH_SIZE = 32

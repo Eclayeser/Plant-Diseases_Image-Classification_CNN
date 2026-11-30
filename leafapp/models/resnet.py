@@ -3,7 +3,9 @@
 from torch import nn
 from torchvision import models
 
-def build_resnet18(num_classes=39, pretrained=True):
+from leafapp.data import NUM_CLASSES
+
+def build_resnet18(num_classes=NUM_CLASSES, pretrained=True):
     """Pretrained ResNet18 with the last layer replaced for plant_village 
     classes.
 
