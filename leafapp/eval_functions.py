@@ -18,31 +18,33 @@ from torch.utils.data import DataLoader
 
 from leafapp.config import ROOT
 
+METRIC_DECIMALS = 6  # decimal places kept in the reported metrics
+
 
 def calculate_f1_score(true_labels, predicted_labels) -> float:
     f1 = f1_score(
         true_labels, predicted_labels, average="macro", zero_division=0
     )
-    return round(f1, 6)
+    return round(f1, METRIC_DECIMALS)
 
 
 def calculate_precision(true_labels, predicted_labels) -> float:
     precision = precision_score(
         true_labels, predicted_labels, average="macro", zero_division=0
     )
-    return round(precision, 6)
+    return round(precision, METRIC_DECIMALS)
 
 
 def calculate_accuracy(true_labels, predicted_labels) -> float:
     accuracy = accuracy_score(true_labels, predicted_labels)
-    return round(accuracy, 6)
+    return round(accuracy, METRIC_DECIMALS)
 
 
 def calculate_recall(true_labels, predicted_labels) -> float:
     recall = recall_score(
         true_labels, predicted_labels, average="macro", zero_division=0
     )
-    return round(recall, 6)
+    return round(recall, METRIC_DECIMALS)
 
 
 def calculate_confusion_matrix(true_labels, predicted_labels, labels_pool: list[str]) -> np.ndarray:
@@ -94,7 +96,7 @@ def calculate_top_k_accuracy(true_labels, logits, k: int) -> float:
         .item()
     )
 
-    return round(top_k_accuracy, 6)
+    return round(top_k_accuracy, METRIC_DECIMALS)
 
 
 def calculate_per_class_metrics(
