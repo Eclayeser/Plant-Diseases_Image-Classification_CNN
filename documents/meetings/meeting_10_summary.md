@@ -3,15 +3,12 @@
 ## Type: *In-Person*
 ## Duration: *1 hour*
 
-
 ### Attendees (7/7):
 - Illia, Mark, Mario, Pranay, Javier, Reon, Nil
-
 
 ### Completed Issues
 Some of the completed issues include:
 - Ensure high code quality of the codebase (SGP-56), Make displayed matrixes easier to analyse (SGP-59), Apply the connected configuration before training setup (SGP-35), Train and test Wider+Deeper Regularised CNN with full-data on validation set (SGP-73), Write the test strategy (SGP-84), Responsible AI features in the app (SGP-88), Write the architecture document with a component diagram (SGP-85), Reject epoch < 1 before training (SGP-36), Best checkpoint can be stale when a failure occurs during epoch reporting (SGP-67), Add an end-to-end pipeline test (SGP-90), Dropout vs no dropout on Wider+Deeper CNN (full data) (SGP-91), Improve code modularity and dependencies (SGP-65)
-
 
 ### Overview
 A quick catch-up meeting to track progress one week before the final submission. The agenda was to check where every open ticket stands and to agree the last deadlines for the code.
@@ -21,8 +18,6 @@ We also agreed that the requirements and success criteria (SGP-89) have to be wr
 We went through the remaining tickets and their owners. The comparison of the three final models (SGP-92) was cancelled as a separate ticket because it is covered by the test-set evaluation (SGP-74).
 Everyone reported that they are aware of their next duties.
 
-
-
 ### Decisions and Items completed:
 1. Everyone had a short stand-up: "what issues they completed / which issues they were still working on", "any comments regarding their issue"
 2. Agreed a code freeze on Sunday 29/11 at 10 pm: all pull requests are merged by then
@@ -31,7 +26,6 @@ Everyone reported that they are aware of their next duties.
 5. Cancelled SGP-92: the comparison of the three final models is done as part of SGP-74
 6. Went through the open tickets and assigned the remaining ones (SGP-70, SGP-87, SGP-89)
 7. Two new issues were opened after the meeting: large images exceeding Render's memory limit (SGP-93) and pytest coverage improvement (SGP-94)
-
 
 ### TODOs - Cycle 5
 - **Final Production Runs**, Mario, SGP-81

@@ -3,15 +3,12 @@
 ## Type: *In-Person*
 ## Duration: *1 hour*
 
-
 ### Attendees (7/7):
 - Illia, Mark, Mario, Pranay, Javier, Reon, Nil
-
 
 ### Completed Issues
 Some of the completed issues include:
 - Enable localhost deployment (SGP-5), Move prediction logic from app/app.py into leafapp/predict.py (SGP-17), Add pytest coverage report for leafapp and app, run in CI (SGP-25), `evaluate.py` run should also happen through ClearML (SGP-33), Compare CNN regularisation variants in ClearML (SGP-44), Upgrade model-storing logic for ClearML (SGP-29), Show used device at task startup (SGP-39)
-
 
 ### Overview
 A quick catch-up meeting, as our experiment tracking stage on the small fraction of data (0.2) has mainly been completed. The agenda for the meeting was to discuss the results of the experiments and agree on the model architecture and parameters for the full data set run.
@@ -21,15 +18,12 @@ We also discussed using other metrics besides validation loss to choose the best
 The reminder to complete the Peer Assessment on Team Feedback was brought up as well.
 Everyone reported that they are aware of their next duties.
 
-
-
 ### Decisions and Items completed:
 1. Everyone had a short stand-up: "what issues they completed / which issues they were still working on", "any comments regarding their issue"
 2. Agreed the settings for the full data set runs: wider CNN, plant_village normalisation, AdamW (lr 0.001), early stopping; dropout vs no dropout with 3 seeds on two machines (SGP-52, SGP-53)
 3. Created SGP-58 to decide which metric(s) to use for best checkpoint selection
 4. Discussed UI extras (model selector, nicer histogram); more ideas to be brought to Monday's meeting (SGP-54, SGP-55)
 5. Agreed to start the report.
-
 
 ### New TODOs - Cycle 4
 - **Deploying to Render.com with some clean refactoring changes**, Mark, SGP-49 *(in review)*

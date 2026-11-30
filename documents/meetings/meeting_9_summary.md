@@ -3,15 +3,12 @@
 ## Type: *In-Person*
 ## Duration: *1 hour*
 
-
 ### Attendees (7/7):
 - Illia, Mark, Mario, Pranay, Javier, Reon, Nil
-
 
 ### Completed Issues
 Some of the completed issues include:
 - Deploying to Render.com with some clean refactoring changes (SGP-49), Testing on full data set - v1 (SGP-52), Testing on full data set - v2 (SGP-53), Rerun full-data dropout comparison with `patience: 8` (SGP-63), Conduct model training with Augmentation On/Off - Produce Analysis (SGP-45), Add error analysis to evaluation (SGP-48), Check plant_village normalisation stats on the full training split (SGP-68), Add optional Global Average Pooling to BasicCNN (SGP-51), Additional UI feature - Make histogram look better (SGP-55), Additional UI feature - Example image gallery (SGP-64), Make cuDNN deterministic in train.py so same-seed GPU runs match (SGP-16), .docm Report - Build foundation with Placeholders (SGP-47), Skip ImageNet weight download when loading ResNet18 from a checkpoint (SGP-26), Use full name in tracking names (SGP-60)
-
 
 ### Overview
 With 10 days left before the deadline, the agenda was to agree how we choose the final model and to make sure every part of the marking scheme is covered.
@@ -20,15 +17,12 @@ We discussed th results of the full data set runs. Before choosing the final con
 We then went through what is still missing for each part of the marking scheme and created tickets for the remaining report sections, documentation, Responsible AI, testing, UI features, the demo video, the AI use statement and the final submission.
 Everyone reported that they are aware of their next duties.
 
-
-
 ### Decisions and Items completed:
 2. Reviewed the the results received from full dataset runs; agreed to test the wider + deeper regularised CNN on the full data set before fixing the final configuration (SGP-73)
 3. Agreed to train ResNet18 on the full data set for the transfer-learning comparison (SGP-69)
 4. Agreed that the final models are chosen on validation results (SGP-81) and evaluated once on the test set afterwards (SGP-74)
 5. Created tickets for everything still missing per marking criterion: report sections, documentation, Responsible AI, testing, UI features, demo video, AI use statement and final submission
 6. Agreed that all team members review everything before the submission (SGP-79)
-
 
 ### New TODOs - Cycle 5
 - **Train and test Wider+Deeper Regularised CNN with full-data on validation set**, Mario, SGP-73
