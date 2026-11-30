@@ -216,7 +216,7 @@ The app is public, requires no login and, like every Gradio app, also accepts AP
 | Where does the photo go? | To the app's server on Render, only to make the prediction. The running app does not send it to ClearML or anywhere else. As the host, Render handles the photo in transit |
 | How long is it kept? | A clean-up runs every 10 minutes and deletes uploads older than 10 minutes, so a photo is removed within 20 minutes. The free instance has no persistent disk, so nothing survives a restart |
 | Is anything else stored? | Only flag reports. When a user flags a prediction, the app saves the model name, the predicted labels with their probabilities and the time in a CSV file on the server. The photo and its file name are not included. Like the photos, the reports do not survive a restart. Gradio's usage analytics are switched off |
-| What about location data in phone photos? | The app reads only the pixels, and the file is deleted with the rest |
+| What about location data in phone photos? | The app does not use it. It uses the pixels and the rotation tag, and the file is deleted with the rest |
 | Was personal data used for training? | None: PlantVillage is a public dataset of leaf photos with no people in it, and no user data is used for training |
 
 ## Transparency and explainability

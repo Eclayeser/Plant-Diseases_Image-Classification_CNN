@@ -1,10 +1,11 @@
 """Build and launch the Gradio interface for single and batch leaf predictions."""
 
 import argparse
+import logging
 import os
 from pathlib import Path
 import gradio as gr
-from PIL import Image
+from PIL import Image, ImageOps
 from app.components import (
     FLAG_REASON,
     IMAGE_READ_ERRORS,
@@ -18,6 +19,7 @@ from leafapp.config import load_model_registry
 from leafapp.labels import format_class_name
 from leafapp.predict import LeafClassifier, ModelManager
 
+LOGGER = logging.getLogger(__name__)
 TOP_K = 5  # predictions shown for one photo
 COLORS = ["#2e7d32", "#1565c0", "#ef8f00", "#d84315", "#6a1b9a"]  # one colour per rank
 APP_DIR = Path(__file__).parent
@@ -89,6 +91,19 @@ def is_low_confidence(class_name, probability):
     return class_name != NO_LEAF_CLASS and probability < LOW_CONFIDENCE_THRESHOLD
 
 
+def turn_upright(image):
+    """Turn a photo the way its EXIF rotation tag says, as Gradio does on the single-image tab.
+
+    Pillow raises several kinds of error when the EXIF data is damaged. The photo is then
+    used as it is, also as on the single-image tab, so the rest of the batch keeps its rows.
+    """
+    try:
+        return ImageOps.exif_transpose(image)
+    except Exception as err:
+        LOGGER.warning("Could not apply a photo's EXIF rotation tag, so the photo is used unturned: %r", err)
+        return image
+
+
 def predict_batch(classifier, files, model_name=None):
     """Return one table row (file name, top prediction, confidence) for each uploaded image."""
     rows = []
@@ -104,7 +119,8 @@ def predict_batch(classifier, files, model_name=None):
 
         try:
             with Image.open(path) as img:
-                image = img.convert("RGB")
+                img.load()  # a file that can't be read fails here, before the rotation is tried
+                image = turn_upright(img).convert("RGB")
         except Image.DecompressionBombError:
             rows.append([file_name, f"Image too large (max {MAX_MEGAPIXELS} megapixels)", ""])
             continue
