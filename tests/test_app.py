@@ -496,6 +496,26 @@ def test_predict_batch_skips_unreadable_files(tmp_path):
     ]
 
 
+EXIF_ORIENTATION_TAG = 0x0112
+EXIF_ROTATE_90 = 6  # the stored pixels must be turned 90 degrees to show the photo upright
+
+
+def test_both_tabs_turn_a_rotated_phone_photo_upright(tmp_path):
+    """A photo with an EXIF rotation tag reaches the model upright on both tabs."""
+    path = tmp_path / "phone.jpg"
+    exif = Image.Exif()
+    exif[EXIF_ORIENTATION_TAG] = EXIF_ROTATE_90
+    Image.new("RGB", (300, 200), "green").save(path, exif=exif)
+    classifier = FakeClassifier(PREDICTIONS)
+
+    single_image = build_ui(classifier).input_components[0].preprocess(ImageData(path=str(path)))
+    predict_batch(classifier, [str(path)])
+    batch_image, _ = classifier.calls[0]
+
+    assert single_image.size == (200, 300)
+    assert batch_image.size == (200, 300)
+
+
 def test_predict_batch_without_files():
     """No uploaded files gives an empty table."""
     assert predict_batch(FakeClassifier(PREDICTIONS), None) == []

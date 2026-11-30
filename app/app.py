@@ -4,7 +4,7 @@ import argparse
 import os
 from pathlib import Path
 import gradio as gr
-from PIL import Image
+from PIL import Image, ImageOps
 from app.components import (
     FLAG_REASON,
     IMAGE_READ_ERRORS,
@@ -104,7 +104,8 @@ def predict_batch(classifier, files, model_name=None):
 
         try:
             with Image.open(path) as img:
-                image = img.convert("RGB")
+                # Turn the photo the way its EXIF rotation tag says, as Gradio does on the single-image tab
+                image = ImageOps.exif_transpose(img).convert("RGB")
         except Image.DecompressionBombError:
             rows.append([file_name, f"Image too large (max {MAX_MEGAPIXELS} megapixels)", ""])
             continue
