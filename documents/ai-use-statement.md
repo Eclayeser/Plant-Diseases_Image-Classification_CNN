@@ -123,6 +123,52 @@ We followed the tests when they moved under `tests/test_leafapp/` and `tests/tes
 
 </details>
 
+<details>
+<summary>Experiment configurations</summary>
+
+We grouped seed variants only when each file had the same line count, ticket and estimate. The figures apply to each named file. We used 0% where the log recorded 0% for the configurations or explicitly said the author wrote them and used AI for the write-up. We marked configurations as unknown when the log gave only a percentage for the experiment report. For copied configurations, we used the author’s disclosure for creating that configuration.
+
+| File | Lines covered / total | Estimated AI share of file | SGP ticket (lines × logged share) |
+|---|---:|---:|---|
+| `configs/cnn_batchnorm.yaml` | 0/14 | Unknown | — |
+| `configs/cnn_deeper.yaml` | 0/13 | Unknown | — |
+| `configs/cnn_dropout.yaml` | 0/15 | Unknown | — |
+| `configs/cnn_even_wider.yaml` | 0/13 | Unknown | — |
+| `configs/cnn_wider.yaml` | 0/13 | Unknown | — |
+| `configs/cnn_wider_10_epochs.yaml` | 0/13 | Unknown | — |
+| `configs/cnn_wider_adam.yaml` | 14/14 | 0% | 27 (14 × 0%) |
+| `configs/cnn_wider_augment_early_stopping.yaml` | 0/19 | Unknown | — |
+| `configs/cnn_wider_avg_pooling_early_stopping.yaml` | 16/16 | 20% | 51 (16 × 20%) |
+| `configs/cnn_wider_batchnorm.yaml` | 0/15 | Unknown | — |
+| `configs/cnn_wider_batchnorm_early_stopping.yaml` | 0/16 | Unknown | — |
+| `configs/cnn_wider_deeper.yaml` | 0/13 | Unknown | — |
+| `configs/cnn_wider_deeper_dropout_early_stopping_full_seed{42,43,44}_patience8_num_workers6.yaml` | 19/19 | 0% | 73 (19 × 0%) |
+| `configs/cnn_wider_deeper_early_stopping_full_seed{42,43,44}_patience8_num_workers6.yaml` | 17/17 | 0% | 91 (17 × 0%) |
+| `configs/cnn_wider_deeper_early_stopping_full_seed{45,46}_patience8_num_workers6.yaml` | 17/17 | 0% | 81 (17 × 0%) |
+| `configs/cnn_wider_dropout.yaml` | 0/16 | Unknown | — |
+| `configs/cnn_wider_dropout_early_stopping.yaml` | 0/17 | Unknown | — |
+| `configs/cnn_wider_dropout_early_stopping_full_seed{42,43,44}.yaml` | 18/18 | 0% | 52 (18 × 0%) |
+| `configs/cnn_wider_dropout_early_stopping_full_seed{42,43,44}_patience8.yaml` | 18/18 | 0% | 63 (18 × 0%) |
+| `configs/cnn_wider_dropout_early_stopping_full_seed{42,43,44}_patience8_num_workers6.yaml` | 19/19 | 0% | 73 (19 × 0%) |
+| `configs/cnn_wider_dropout_plant_village_full_dataset_early_stopping_seed{42,43,44}_augmentation_off_num_workers6.yaml` | 0/19 | Unknown | — |
+| `configs/cnn_wider_dropout_plant_village_full_dataset_early_stopping_seed{42,43,44}_augmentation_on_num_workers6.yaml` | 0/19 | Unknown | — |
+| `configs/cnn_wider_early_stopping_full_seed{42,43,44,45,46}_patience8_num_workers6.yaml` | 17/17 | 0% | 81 (17 × 0%) |
+| `configs/cnn_wider_lr0003.yaml` | 14/14 | 0% | 27 (14 × 0%) |
+| `configs/cnn_wider_lr003.yaml` | 14/14 | 0% | 27 (14 × 0%) |
+| `configs/cnn_wider_no_augment_early_stopping.yaml` | 0/19 | Unknown | — |
+| `configs/cnn_wider_normalize.yaml` | 0/14 | Unknown | — |
+| `configs/cnn_wider_normalize_plant_village.yaml` | 0/14 | Unknown | — |
+| `configs/cnn_wider_normalize_plant_village_10_epochs.yaml` | 0/14 | Unknown | — |
+| `configs/cnn_wider_normalize_plant_village_early_stopping.yaml` | 0/15 | Unknown | — |
+| `configs/cnn_wider_plant_village_early_stopping_full_seed{42,43,44}.yaml` | 16/16 | 0% | 52 (16 × 0%) |
+| `configs/cnn_wider_plant_village_early_stopping_full_seed{42,43,44}_patience8.yaml` | 16/16 | 0% | 63 (16 × 0%) |
+| `configs/prototype.yaml` | 10/13 | 26.9%–50% | 6 (4 × 35%), 10 (6 × 35%) |
+| `configs/prototype_small_data_frac.yaml` | 0/13 | Unknown | — |
+| `configs/resnet18.yaml` | 13/14 | 9.3%–16.4% | 13 (13 × 10%) |
+| `configs/resnet18_full_patience8_num_workers6_seed{42,43,44}.yaml` | 0/16 | Unknown | — |
+
+</details>
+
 ## How we checked AI-assisted work
 
 When we built our first CNN, we used Claude to understand how to connect the convolutional blocks. We chose the layer sizes and wrote the loop that connected them. For our first Gradio interface, we followed the Week 6 notebook and the Gradio documentation, then used Claude to review our code. We tested the interface locally with our trained models.
