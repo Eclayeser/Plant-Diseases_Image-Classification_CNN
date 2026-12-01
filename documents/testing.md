@@ -79,6 +79,6 @@ Run tests with code coverage:
 
 `python -m pytest tests/ --cov --cov-report=term-missing`
 
-As of 30 November 2026, all 361 pytest tests passed, with 100% code coverage for `leafapp/`, `app/`, `scripts/`, `train.py` and `evaluate.py`. The measurement leaves out only the `if __name__ == "__main__":` lines that start a script.
+As of 1 December 2026, all 362 pytest tests passed, with 100% code coverage for `leafapp/`, `app/`, `scripts/`, `train.py` and `evaluate.py`. The measurement leaves out only the `if __name__ == "__main__":` lines that start a script.
 
 New features and bug fixes should include relevant tests to prevent existing functionality from breaking.

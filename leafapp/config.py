@@ -1,4 +1,4 @@
-"""Load experiment settings and define shared project paths."""
+"""Load experiment settings and define shared project paths and constants."""
 
 from pathlib import Path
 import json
@@ -8,6 +8,8 @@ MODEL_DIR = ROOT / "deployment" / "model"
 MODEL_FILE = "model.onnx"
 LABELS_FILE = "labels.json"
 MODEL_CONFIG_FILE = "model_config.json"
+NUM_CLASSES = 39  # labels in plant_village, including the class for photos without a leaf
+DEFAULT_IMAGE_SIZE = 128  # side in pixels of the square images the loaders produce and the models expect
 
 
 def load_config(path):

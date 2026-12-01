@@ -2,13 +2,8 @@
 
 import torch
 
-from leafapp.data import (
-    DEFAULT_BATCH_SIZE,
-    DEFAULT_FRACTION,
-    DEFAULT_IMAGE_SIZE,
-    DEFAULT_SEED,
-    get_loaders,
-)
+from leafapp.config import DEFAULT_IMAGE_SIZE
+from leafapp.data import DEFAULT_BATCH_SIZE, DEFAULT_FRACTION, DEFAULT_SEED, get_loaders
 
 
 def main():

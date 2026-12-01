@@ -1,6 +1,6 @@
 """Extend the baseline CNN with dropout or batch normalisation."""
 
-from leafapp.data import DEFAULT_IMAGE_SIZE, NUM_CLASSES
+from leafapp.config import DEFAULT_IMAGE_SIZE, NUM_CLASSES
 from leafapp.models import cnn
 
 

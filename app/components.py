@@ -8,6 +8,8 @@ MAX_IMAGE_PIXELS = 6_500_000  # Pillow raises an error at twice this many pixels
 MAX_MEGAPIXELS = 2 * MAX_IMAGE_PIXELS // 1_000_000  # the limit named in the error messages
 FLAG_REASON = "Incorrect prediction"
 
+# Pillow keeps one limit for the whole process, so setting it here on import also covers the photos
+# that the batch tab opens with Image.open in app/app.py.
 Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
 
 class LeafImage(gr.Image):

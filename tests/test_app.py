@@ -12,6 +12,7 @@ from PIL import Image
 import leafapp.config
 from app.app import GALLERY_DIR, build_batch_ui, build_ui, format_class_name, predict_batch, MAX_BATCH_FILES, display_name, ABOUT_MODELS, APP_TITLE
 from app.app import LOW_CONFIDENCE_MESSAGE, LOW_CONFIDENCE_THRESHOLD
+from app.app import COLORS, prediction_chart_html
 from leafapp.predict import LeafClassifier
 
 import json
@@ -67,6 +68,20 @@ def test_predict_returns_top_5_html():
         assert f"{round(probability * 100, 1)}%" in html
 
     assert format_class_name(PREDICTIONS[5][0]) not in html
+
+
+def test_prediction_chart_draws_every_prediction_it_is_given():
+    """With more predictions than colours, each gets a bar, the heading counts them and the colours start again."""
+    names = [f"Class {rank}" for rank in range(1, len(COLORS) + 2)]
+    percents = list(range(60, 60 - len(names), -1))
+
+    html = prediction_chart_html(names, percents)
+
+    assert f"Top {len(names)} Predictions" in html
+    for name, percent in zip(names, percents):
+        assert name in html
+        assert f"{percent}%" in html
+    assert html.count(f"background:{COLORS[0]}") == 2
 
 
 def test_predict_without_image():
