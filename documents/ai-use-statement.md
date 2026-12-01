@@ -10,9 +10,9 @@ We compared our estimates for test code, experiment write-ups and the user inter
 |---|---:|---:|
 | Test code in entries covering tests only | 24 | 63% |
 | Experiment write-ups | 15 | 48% |
-| UI code in entries covering only `app/app.py` | 4 | 24% |
+| Entries covering only code in `app/app.py` | 4 | 24% |
 
-We gave each estimate equal weight and counted the repeated SGP-12 test entry once. We used these averages to compare the work described in those entries. We recorded percentages for individual tasks but did not track the number of lines or hours behind each estimate.
+We gave each estimate equal weight and counted the repeated SGP-12 test entry once. We excluded SGP-88 from the UI average because its estimate combined code and text for the About panel. The averages describe individual tasks. For the file estimates below, we used Git history to weight each task by the number of lines that remained.
 
 ## How much code we attributed to AI in each file
 
@@ -20,12 +20,12 @@ We matched the entries in our AI use log, `AI_USE.md`, to the files on `dev`. We
 
 For each contribution, we multiplied its surviving line count by its logged AI percentage. We added those products and divided by the total lines in the file. When an entry gave one percentage for several files, we used it as an estimate for each file’s share of that change. This assumption matters most for small files, including package files containing a single docstring.
 
-We counted lines without a matching estimate as 0% AI-generated. The coverage column shows which files rely on that assumption. A range means a contributor gave a bound such as “less than 25%”. We rounded the file estimates to one decimal place. In the last column, `31 (15 × 100%)` means we matched 15 lines to SGP-31 at its reported 100%.
+Whenever we used AI on the project, we recorded it in `AI_USE.md`. We therefore counted lines with no corresponding log entry as 0% AI-generated. If an entry described AI assistance but gave no percentage for a particular change, we also assigned those lines 0% for the calculation. The coverage column shows how many lines we could match to an estimate. A range means a contributor gave a bound such as “less than 25%”. We rounded the file estimates to one decimal place. In the last column, `31 (15 × 100%)` means we matched 15 lines to SGP-31 at its reported 100%.
 
 <details>
 <summary>Training, evaluation, models and notebook</summary>
 
-SGP-7 identified `load_subset()` as generated and described the other data-loading functions as largely adapted from our notebook. For SGP-22, we recorded that Claude supplied the `min_delta` comparison in `EarlyStopping.step()`. For SGP-70, we used Claude to debug the class-share comparison cell in the EDA notebook. We used the percentages recorded for those contributions. For SGP-14, the 50% estimate covered our initial CNN implementation and tests. We left later regularisation changes without their own estimate uncovered.
+SGP-7 identified `load_subset()` as generated and described the other data-loading functions as largely adapted from our notebook. For SGP-22, we recorded that Claude supplied the `min_delta` comparison in `EarlyStopping.step()`. For SGP-70, we used Claude to debug the class-share comparison cell in the EDA notebook. We used the percentages recorded for those contributions. For SGP-14, the 50% estimate covered our initial CNN implementation and tests. We also logged Codex’s help with the later `make_block()` refactor and its regression test. That entry gave no separate percentage for those changes, so they contributed 0% to the calculation.
 
 | File | Lines covered / total | Estimated AI share of file | SGP ticket (lines × logged share) |
 |---|---:|---:|---|
