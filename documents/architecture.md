@@ -40,7 +40,7 @@ How the files group into functional parts. Each module's docstrings describe the
 | **Data pipeline** | `leafapp/data.py`, `leafapp/labels.py` | Loads PlantVillage, splits it into train/validation/test and builds the data loaders. |
 | **Models** | `leafapp/models/`, `leafapp/model_constructor.py` | `BasicCNN`, `RegularisedCNN` and ResNet18, built from the `model` section of a config. |
 | **Training** | `train.py`, `leafapp/optimizer_constructor.py`, `leafapp/early_stopping.py`, `leafapp/checkpoints.py` | Training loop, optimiser, early stopping and checkpoint saving/loading. |
-| **Evaluation** | `evaluate.py`, `leafapp/eval_functions.py`, `leafapp/eval_plots.py` | `evaluate.py` coordinates the run and builds the report. `eval_functions.py` computes metrics and collects misclassified examples. `eval_plots.py` produces the figures. |
+| **Evaluation** | `evaluate.py`, `leafapp/eval_functions.py`, `leafapp/eval_plots.py`, `leafapp/corruptions.py` | `evaluate.py` coordinates the run and builds the report. `eval_functions.py` computes metrics and collects misclassified examples. `eval_plots.py` produces the figures. `corruptions.py` corrupts images for the robustness evaluation. |
 | **Experiment tracking** | `leafapp/tracking.py` | ClearML helpers for logging runs and storing checkpoints, models and datasets. |
 | **Inference** | `leafapp/predict.py` | Runs an exported ONNX model on an image (no torch), loading the selected model on demand. |
 | **Web app** | `app/` | Gradio interface with a model selector, a single-image tab (top 5 predictions) and a batch tab. |
