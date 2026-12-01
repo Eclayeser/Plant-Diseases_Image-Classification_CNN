@@ -11,8 +11,7 @@ import torch
 from torchvision import transforms
 
 from leafapp.corruptions import CORRUPTIONS, SEVERITIES, Corrupt
-from leafapp.config import ROOT
-from leafapp.data import DEFAULT_IMAGE_SIZE
+from leafapp.config import DEFAULT_IMAGE_SIZE, ROOT
 from leafapp.labels import format_class_name
 
 
