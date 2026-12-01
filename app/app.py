@@ -56,7 +56,7 @@ SHARED_SETTINGS = {  # settings used by both tabs
 
 def prediction_chart_html(names, percents):
     """Show the top predictions as horizontal bars, one bar per name."""
-    rows = [f"<h3>Top {TOP_K} Predictions</h3>"]
+    rows = [f"<h3>Top {len(names)} Predictions</h3>"]
 
     for i, (name, percent, color) in enumerate(zip(names, percents, cycle(COLORS))):
         weight = "bold" if i == 0 else "normal"

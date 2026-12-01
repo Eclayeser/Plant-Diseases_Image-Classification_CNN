@@ -71,12 +71,13 @@ def test_predict_returns_top_5_html():
 
 
 def test_prediction_chart_draws_every_prediction_it_is_given():
-    """With one prediction more than there are colours, each still gets a bar and the colours start again."""
+    """With more predictions than colours, each gets a bar, the heading counts them and the colours start again."""
     names = [f"Class {rank}" for rank in range(1, len(COLORS) + 2)]
     percents = list(range(60, 60 - len(names), -1))
 
     html = prediction_chart_html(names, percents)
 
+    assert f"Top {len(names)} Predictions" in html
     for name, percent in zip(names, percents):
         assert name in html
         assert f"{percent}%" in html
