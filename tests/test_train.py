@@ -8,9 +8,11 @@ import torch
 from torch import nn
 import train
 from train import train_one_epoch, parse_args
+from leafapp.checkpoints import load_checkpoint
 from leafapp.tracking import RUN_TYPES
 from tests.shared_helpers import (
     FAKE_CLASS_NAMES,
+    FAKE_IMAGE_SIZE,
     VALID_NAME,
     make_fake_loader,
     make_tiny_model,
@@ -82,6 +84,26 @@ def test_train_one_epoch_updates_weights(model_and_optimizer):
 
     changed = any(not torch.equal(b, a) for b, a in zip(before, after))
     assert changed, "train_one_epoch did not update any weights"
+
+
+def test_train_one_epoch_averages_the_loss_over_every_sample():
+    """Two uneven batches (4 + 2 photos) and a learning rate of 0, so the weights and the loss stay fixed."""
+    model = nn.Sequential(nn.Flatten(), nn.Linear(3 * 2 * 2, 3))
+    images, labels = torch.randn(6, 3, 2, 2), torch.tensor([0, 1, 2, 0, 1, 2])
+    loader = [
+        {"pixels": images[:4], "label": labels[:4]},
+        {"pixels": images[4:], "label": labels[4:]},
+    ]
+    optimizer = torch.optim.SGD(model.parameters(), lr=0.0)
+
+    metrics = train_one_epoch(model, loader, nn.CrossEntropyLoss(), optimizer, torch.device("cpu"))
+
+    with torch.no_grad():
+        loss_over_all_photos = nn.functional.cross_entropy(model(images), labels).item()
+    assert metrics["loss"] == pytest.approx(loss_over_all_photos, rel=1e-5), (
+        "The loss should be the average over the 6 photos, so the batch of 4 counts twice as much as the batch of 2"
+    )
+
 
 def test_train_one_epoch_rejects_empty_loader(model_and_optimizer):
     model, optimizer = model_and_optimizer
@@ -370,9 +392,10 @@ def test_main_builds_from_connected_config(monkeypatch, tmp_path, normalize, exp
     train.main("experiment.yaml", VALID_NAME, "comparison", "")
 
     assert optimizer_settings["lr"] == 0.0123, "Optimiser should use the lr from the connected config"
-    assert train.get_loaders.call_args.kwargs["batch_size"] == 7, (
-        "Loaders should use the batch size from the connected config"
-    )
+    assert train.get_loaders.call_args.kwargs == {
+        "fraction": 1.0, "image_size": FAKE_IMAGE_SIZE, "batch_size": 7, "seed": 0,
+        "normalize": expected, "augment": False, "num_workers": 0,
+    }, "Loaders should use the seed and the data settings from the connected config"
 
 def test_main_marks_task_failed_when_loading_data_fails(monkeypatch):
     task = patch_train_basics(monkeypatch, make_train_cfg("unused"))
@@ -388,3 +411,122 @@ def test_main_marks_task_failed_when_loading_data_fails(monkeypatch):
         train.main("configs/prototype.yaml", VALID_NAME, "debugging", "")
 
     close_task.assert_called_once_with(task, failed=True, message="dataset missing")
+
+
+def fail_training(*args, **kwargs):
+    raise RuntimeError("training failed")
+
+
+def test_parse_args_rejects_non_positive_save_interval():
+    with pytest.raises(SystemExit):
+        parse("--save-interval", "0")
+
+
+def test_choose_device_reports_the_gpu(monkeypatch, capsys):
+    monkeypatch.setattr(train.torch.cuda, "is_available", lambda: True)
+    monkeypatch.setattr(train.torch.cuda, "get_device_name", lambda device: "Fake GPU")
+
+    device = train.choose_device()
+
+    assert device.type == "cuda"
+    assert "Training device: GPU (Fake GPU)" in capsys.readouterr().out
+
+
+def test_main_stops_early_when_validation_loss_stops_improving(monkeypatch, tmp_path, capsys):
+    cfg = make_train_cfg(tmp_path, epochs=5)
+    cfg["train"]["patience"] = 1
+    task = patch_fake_training(monkeypatch, cfg)  # the validation loss is the same in every epoch
+    record_checkpoints(monkeypatch)
+    trained_epochs = []
+
+    def train_epoch(*args, **kwargs):
+        trained_epochs.append(len(trained_epochs) + 1)
+        return fake_metrics(loss=0.5, with_matrix=False)
+
+    monkeypatch.setattr(train, "train_one_epoch", train_epoch)
+
+    train.main("configs/prototype.yaml", VALID_NAME, "production", "")
+
+    assert trained_epochs == [1, 2], "Epoch 1 sets the best loss and epoch 2 fails to beat it"
+    assert "Stopped early after epoch 2: no improvement for 1 epochs" in capsys.readouterr().out
+    task.get_logger.return_value.report_single_value.assert_called_once_with("stopped_epoch", 2)
+    train.close_task.assert_called_once_with(task)
+
+
+def test_main_logs_a_final_checkpoint_that_cannot_be_saved_after_a_failure(monkeypatch, tmp_path, caplog):
+    task = patch_fake_training(monkeypatch, make_train_cfg(tmp_path))
+    upload_checkpoint = MagicMock()
+
+    def failing_save(path, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(train, "train_one_epoch", fail_training)
+    monkeypatch.setattr(train, "save_checkpoint", failing_save)
+    monkeypatch.setattr(train, "upload_checkpoint", upload_checkpoint)
+
+    with pytest.raises(RuntimeError, match="training failed"):
+        train.main("configs/prototype.yaml", VALID_NAME, "production", "")
+
+    assert "Could not save the final checkpoint while handling a failed run" in caplog.text
+    assert "disk full" in caplog.text
+    upload_checkpoint.assert_not_called()
+    train.close_task.assert_called_once_with(task, failed=True, message="training failed")
+
+
+def test_main_logs_a_checkpoint_that_cannot_be_uploaded_after_a_failure(monkeypatch, tmp_path, caplog):
+    task = patch_fake_training(monkeypatch, make_train_cfg(tmp_path))
+    record_checkpoints(monkeypatch)
+
+    def failing_upload(task, path, name):
+        raise OSError("storage unavailable")
+
+    monkeypatch.setattr(train, "train_one_epoch", fail_training)
+    monkeypatch.setattr(train, "upload_checkpoint", failing_upload)
+
+    with pytest.raises(RuntimeError, match="training failed"):
+        train.main("configs/prototype.yaml", VALID_NAME, "production", "")
+
+    assert "Could not upload the final_checkpoint checkpoint while handling a failed run" in caplog.text
+    assert "storage unavailable" in caplog.text
+    train.close_task.assert_called_once_with(task, failed=True, message="training failed")
+
+
+def test_main_reports_nothing_to_clearml_when_it_fails_before_the_task_exists(monkeypatch):
+    patch_train_basics(monkeypatch, make_train_cfg("unused"))
+
+    def missing_config(path):
+        raise FileNotFoundError("config missing")
+
+    monkeypatch.setattr(train, "load_config", missing_config)
+    close_task = MagicMock()
+    monkeypatch.setattr(train, "close_task", close_task)
+
+    with pytest.raises(FileNotFoundError, match="config missing"):
+        train.main("configs/missing.yaml", VALID_NAME, "debugging", "")
+
+    train.initialise_task.assert_not_called()
+    close_task.assert_not_called()
+
+
+def test_a_failed_run_saves_a_checkpoint_that_can_be_loaded(monkeypatch, tmp_path):
+    patch_fake_training(monkeypatch, make_train_cfg(tmp_path, model={"channels": [8]}))
+    monkeypatch.setattr(train, "train_one_epoch", fail_training)
+    monkeypatch.setattr(train, "upload_checkpoint", MagicMock())
+
+    with pytest.raises(RuntimeError, match="training failed"):
+        train.main("configs/prototype.yaml", VALID_NAME, "production", "")
+
+    (checkpoint_path,) = tmp_path.glob("*.pt")
+    model, class_names, history_metrics, config = load_checkpoint(checkpoint_path)
+    assert class_names == FAKE_CLASS_NAMES
+    assert history_metrics["losses"] == {"training": [], "validation": []}, "No epoch finished"
+    assert (config["seed"], config["data"]["fraction"]) == (0, 1.0), "The split can be rebuilt from the checkpoint"
+    assert model(torch.zeros(1, 3, FAKE_IMAGE_SIZE, FAKE_IMAGE_SIZE)).shape == (1, len(FAKE_CLASS_NAMES))
+
+
+def test_defaults_for_a_batchnorm_model_record_pooling_but_no_dropout():
+    cfg = make_train_cfg("unused", model={"type": "RegularisedCNN", "regularisation": "batchnorm"})
+
+    train.apply_training_defaults(cfg)
+
+    assert cfg["model"] == {"type": "RegularisedCNN", "regularisation": "batchnorm", "pooling": "flatten"}

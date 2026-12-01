@@ -191,7 +191,7 @@ python evaluate.py --task-id <training task ID> --artifact final_checkpoint --re
 
 ```bash
 python -m pytest tests/
-python -m pytest tests/ --cov --cov-report=term-missing   # also shows line coverage of leafapp/ and app/
+python -m pytest tests/ --cov --cov-report=term-missing   # also shows line coverage of leafapp/, app/, scripts/, train.py and evaluate.py
 ```
 
 See [`documents/testing.md`](documents/testing.md) for what is tested at each level and why.

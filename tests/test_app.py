@@ -190,10 +190,12 @@ def test_multi_model_interfaces(tmp_path, monkeypatch):
 
     model_root = setup_multi_model_deployment(tmp_path, monkeypatch)
     loaded = []
+    classifiers = {}
 
     def fake_from_dir(cls, path):
         loaded.append(path)
-        return FakeClassifier([(f"Tomato___{path.name}", 1.0)])
+        classifiers[path.name] = FakeClassifier([(f"Tomato___{path.name}", 1.0)])
+        return classifiers[path.name]
 
     monkeypatch.setattr(
         LeafClassifier, "from_dir", classmethod(fake_from_dir)
@@ -211,6 +213,7 @@ def test_multi_model_interfaces(tmp_path, monkeypatch):
         assert selector.value == "Model 1"
         assert selector.postprocess(None) == "Model 1"
         assert selector.postprocess("Model 3") == "Model 3"
+        assert selector.get_block_name() == "dropdown", "The browser should draw it as a normal dropdown"
 
     html, examples, prediction_text = single.fn(None, "Model 1")
     assert html is None
@@ -235,6 +238,9 @@ def test_multi_model_interfaces(tmp_path, monkeypatch):
         ["leaf.jpg", "Tomato - model-2", "100.0%"]
     ]
     assert model == "Model 3"
+    batch_image, k = classifiers["model-2"].calls[0]
+    assert batch_image.size == (64, 64), "The chosen model should get the uploaded photo"
+    assert k == 1, "The batch table shows only the top prediction"
 
     assert loaded == [
         model_root / "model-1",
@@ -299,6 +305,13 @@ def test_build_ui_deletes_old_uploads():
     demo = build_ui(FakeClassifier(PREDICTIONS))
 
     assert demo.delete_cache == (600, 600)
+
+
+def test_usage_analytics_are_switched_off(tmp_path, monkeypatch):
+    """Neither tab nor the whole app sends usage statistics to Gradio, wherever the app runs."""
+    assert build_ui(FakeClassifier(PREDICTIONS)).analytics_enabled is False
+    assert build_batch_ui(FakeClassifier(PREDICTIONS)).analytics_enabled is False
+    assert run_app_with_fake_model(tmp_path, monkeypatch)["demo"].analytics_enabled is False
 
 
 def test_description_says_not_a_diagnosis():
@@ -549,6 +562,19 @@ def test_both_tabs_turn_a_rotated_phone_photo_upright(tmp_path):
     assert batch_image.size == (200, 300)
 
 
+def test_predict_batch_gives_the_model_an_rgb_image_for_a_transparent_png(tmp_path):
+    """A PNG with transparency is converted, because the model expects three colour channels."""
+    path = tmp_path / "leaf.png"
+    Image.new("RGBA", (64, 64), (0, 128, 0, 128)).save(path)
+    classifier = FakeClassifier(PREDICTIONS)
+
+    predict_batch(classifier, [str(path)])
+
+    image, k = classifier.calls[0]
+    assert image.mode == "RGB"
+    assert k == 1, "The batch table shows only the top prediction"
+
+
 def test_predict_batch_without_files():
     """No uploaded files gives an empty table."""
     assert predict_batch(FakeClassifier(PREDICTIONS), None) == []
@@ -605,6 +631,15 @@ def test_predict_batch_skips_files_pillow_cannot_parse(tmp_path, monkeypatch):
         ["bad.png", "Couldn't read this file", ""],
         ["good.jpg", "Tomato - Leaf Mold", "60.0%"],
     ]
+
+
+def test_predict_batch_accepts_exactly_the_maximum_number_of_files(tmp_path):
+    """The limit itself is allowed: every photo gets its row."""
+    path = str(save_leaf_image(tmp_path, "leaf.jpg"))
+
+    rows = predict_batch(FakeClassifier(PREDICTIONS), [path] * MAX_BATCH_FILES)
+
+    assert len(rows) == MAX_BATCH_FILES
 
 
 def test_predict_batch_rejects_too_many_files():
@@ -769,12 +804,14 @@ def test_flag_batch_prediction(tmp_path):
     flag_batch_row(rows, 2, flagger, "ResNet18")
     report = next(tmp_path.glob("*.csv")).read_text()
     assert "Model: ResNet18 | Apple - Apple scab: 82%" in report
+    assert "Incorrect prediction" in report, "The report should say why the prediction was flagged"
     assert "Tomato - healthy" not in report
     assert "leaf2.jpg" not in report
 
 @pytest.mark.parametrize("rows, row_number", [
     ([], 1),
     ([["leaf.jpg", "Tomato - healthy", "95%"]], 2),
+    ([["leaf.jpg", "Tomato - healthy", "95%"]], None),
     ([["broken.jpg", "Couldn't read this file", ""]], 1),
 ])
 
