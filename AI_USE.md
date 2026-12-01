@@ -659,3 +659,9 @@ Approximate share of AI-generated code: 60%.
 
 - After Mario's review of SGP-102, Claude moved `NUM_CLASSES` and `DEFAULT_IMAGE_SIZE` to `leafapp/config.py`, made the prediction chart draw a bar for every prediction it is given, wrote the test for it and added two comments. I reviewed the changes and ran the tests.
 - Approximate share of AI-generated code: 70% of the changed lines
+
+## documents/requirements_and_success_criteria.md, tests/test_app.py, scripts/time_deployed_app.py, tests/test_scripts/test_time_deployed_app.py, documents/testing.md, README.md (SGP-105, Illia Putintsev)
+
+- Claude checked the success criteria F5, F7, N3, N5 and N6 against the tests, the two workflows and the experiment write-ups, and drafted their results. It drafted the results for F6 and N4 from my check of the live app and my runs of the timing script. The two tests named for N6 checked less than the criterion states, so Claude extended them.
+- For N4, I chose to time the live app with a script that sends random test photos, instead of timing it by hand. Claude wrote `scripts/time_deployed_app.py` and its tests, and updated `documents/testing.md` and `README.md`. I ran the script against the live app, reviewed the changes and ran the tests.
+- Approximate share of AI-generated code: 50% of the changed lines
