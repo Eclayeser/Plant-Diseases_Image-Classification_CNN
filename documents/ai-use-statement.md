@@ -14,6 +14,44 @@ We compared our estimates for test code, experiment write-ups and the user inter
 
 We gave each estimate equal weight and counted the repeated SGP-12 test entry once. We used these averages to compare the work described in those entries. We recorded percentages for individual tasks but did not track the number of lines or hours behind each estimate.
 
+## How much code we attributed to AI in each file
+
+We matched the entries in [our AI-use log](https://github.com/Eclayeser/Plant-Diseases_Image-Classification_CNN/blob/729f1f2/AI_USE.md) to the files on `dev` at `729f1f2`. We counted each surviving nonblank line once, including comments and docstrings. For the notebook, we counted only nonblank lines in code cells. We used Git history to trace lines through renames and moves where we could identify their origin. This gives us an estimate of the code present at that point.
+
+For each contribution, we multiplied its surviving line count by its logged AI percentage. We added those products and divided by the total lines in the file. When an entry gave one percentage for several files, we used it as an estimate for each file’s share of that change. This assumption matters most for small files, including package files containing a single docstring.
+
+The tables show how many lines we could match to an estimate. For uncovered lines, the low end assumes none were generated and the high end assumes all were. We also kept the range when an author recorded “less than 25%”. The endpoints are rounded and depend on the contributors’ estimates. In the last column, `31 (15 × 100%)` means we matched 15 lines to SGP-31 at its reported 100%.
+
+<details>
+<summary>Training, evaluation, models and notebook</summary>
+
+SGP-7 identified `load_subset()` as generated and described the other data-loading functions as largely adapted from our notebook. For SGP-22, we recorded that Claude supplied the `min_delta` comparison in `EarlyStopping.step()`. For SGP-70, we used Claude to debug the class-share comparison cell in the EDA notebook. We used the percentages recorded for those contributions. For SGP-14, the 50% estimate covered our initial CNN implementation and tests. We left later regularisation changes without their own estimate uncovered.
+
+| File | Lines covered / total | Estimated AI share of file | SGP ticket (lines × logged share) |
+|---|---:|---:|---|
+| `evaluate.py` | 212/236 | 41%–51.2% | 10 (2 × 30%), 12 (2 × 0%), 12 (41 × 5%), 13 (1 × 50%), 20 (5 × 35%), 33 (29 × 35%), 35 (1 × 40%), 48 (18 × 60%), 65 (24 × 60%), 66 (4 × 40%), 96 (2 × 30%), 97 (83 × 65%) |
+| `leafapp/__init__.py` | 1/1 | 40% | 66 (1 × 40%) |
+| `leafapp/checkpoints.py` | 24/33 | 31.4%–58.6% | 10 (21 × 45%), 26 (1 × 10%), 66 (2 × 40%) |
+| `leafapp/config.py` | 37/44 | 41.9%–57.8% | 10 (7 × 75%), 54 (27 × 40%), 102 (1 × 100%), 107 (2 × 70%) |
+| `leafapp/corruptions.py` | 64/64 | 65% | 74 (64 × 65%) |
+| `leafapp/data.py` | 122/140 | 53.7%–66.6% | 7 (74 × 50%), 13 (4 × 50%), 31 (11 × 100%), 35 (6 × 70%), 53 (8 × 100%), 56 (13 × 70%), 66 (1 × 40%), 107 (5 × 70%) |
+| `leafapp/early_stopping.py` | 32/32 | 1.2%–25.5% | 22 (31 × <25%), 66 (1 × 40%) |
+| `leafapp/eval_functions.py` | 172/205 | 20.6%–36.7% | 10 (5 × 30%), 12 (112 × 10%), 48 (40 × 50%), 66 (9 × 40%), 102 (6 × 100%) |
+| `leafapp/eval_plots.py` | 114/128 | 30.1%–41.1% | 12 (53 × 10%), 48 (23 × 50%), 65 (7 × 60%), 66 (13 × 40%), 74 (15 × 65%), 94 (1 × 90%), 102 (1 × 100%), 107 (1 × 70%) |
+| `leafapp/labels.py` | 4/4 | 45%–51.2% | 48 (1 × <25%), 49 (2 × 70%), 66 (1 × 40%) |
+| `leafapp/model_constructor.py` | 24/34 | 36.8%–66.2% | 13 (1 × 50%), 23 (2 × 0%), 26 (1 × 10%), 56 (13 × 70%), 66 (7 × 40%) |
+| `leafapp/models/__init__.py` | 1/1 | 40% | 66 (1 × 40%) |
+| `leafapp/models/cnn.py` | 39/68 | 18.1%–66.2% | 6 (15 × <25%), 51 (11 × 10%), 56 (3 × 70%), 66 (1 × 40%), 102 (8 × 100%), 107 (1 × 70%) |
+| `leafapp/models/regularised_cnn.py` | 14/34 | 23.8%–83.4% | 6 (1 × <25%), 14 (5 × 50%), 51 (1 × 10%), 56 (2 × 70%), 66 (1 × 40%), 102 (3 × 100%), 107 (1 × 70%) |
+| `leafapp/models/resnet.py` | 20/20 | 26.5% | 13 (10 × 25%), 26 (7 × 10%), 66 (1 × 40%), 102 (1 × 100%), 107 (1 × 70%) |
+| `leafapp/optimizer_constructor.py` | 19/21 | 44.8%–54.3% | 27 (18 × 50%), 66 (1 × 40%) |
+| `leafapp/predict.py` | 84/84 | 56.7% | 17 (2 × 5%), 49 (49 × 70%), 54 (32 × 40%), 66 (1 × 40%) |
+| `leafapp/tracking.py` | 301/337 | 33.7%–44.4% | 3 (40 × 40%), 29 (32 × 40%), 33 (30 × 40%), 35 (6 × 40%), 35 (8 × 70%), 49 (47 × 10%), 59 (115 × 45%), 66 (14 × 40%), 96 (9 × 30%) |
+| `notebooks/eda.ipynb` | 78/78 | 15% | 70 (78 × 15%) |
+| `train.py` | 389/408 | 48.3%–52.9% | 3 (12 × 30%), 10 (29 × 30%), 12 (29 × 0%), 16 (2 × 0%), 19 (9 × 30%), 22 (2 × 75%), 29 (48 × 30%), 35 (4 × 40%), 35 (29 × 70%), 56 (19 × 70%), 65 (13 × 60%), 66 (7 × 40%), 96 (2 × 30%), 97 (184 × 65%) |
+
+</details>
+
 ## How we checked AI-assisted work
 
 When we built our first CNN, we used Claude to understand how to connect the convolutional blocks. We chose the layer sizes and wrote the loop that connected them. For our first Gradio interface, we followed the Week 6 notebook and the Gradio documentation, then used Claude to review our code. We tested the interface locally with our trained models.
