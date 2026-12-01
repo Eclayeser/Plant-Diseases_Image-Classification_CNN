@@ -39,6 +39,7 @@ Integration tests check how different parts of the project work together.
 | Training failure handling | To make sure available checkpoints are preserved and the ClearML task is marked as failed when training fails. |
 | Robustness evaluation | To make sure every corruption setting is evaluated with its own corruption and the model's normalisation, the results are saved and the ClearML task is marked as failed when an evaluation fails. |
 | Example image scripts | To make sure the gallery and class-example scripts save the first photos of the right classes and upload them only when they exist. |
+| Timing script for the deployed app | To make sure it picks the test photos with its seed, times every prediction and compares the answer with the photo's class, sends the largest image the app accepts and a full batch, stops at a request that gets no answer, and reports whether the app restarted. |
 
 The pytest tests do not need the full dataset, a GPU, a connection to ClearML or internet access. They mainly use small test images, fake models and fake ClearML objects. We use pytest's `monkeypatch` to replace slow or external parts and `tmp_path` to create temporary files. This keeps the tests fast.
 
@@ -63,6 +64,8 @@ The complete application should also be tested manually by uploading leaf images
 
 This helps us check the user experience, which is not fully covered by automated tests.
 
+`scripts/time_deployed_app.py` checks the efficiency criterion (N4 in the [requirements](requirements_and_success_criteria.md)) on the live app. It takes random photos from the test set and enlarges them to the size of a phone photo. It then times 10 predictions and counts the right answers, sends the largest image the app accepts with each model and a batch of 20 photos, and reports whether the app restarted.
+
 ## Model Evaluation
 
 Model performance is evaluated separately using accuracy, precision, recall, F1-score and confusion matrices.
@@ -79,6 +82,6 @@ Run tests with code coverage:
 
 `python -m pytest tests/ --cov --cov-report=term-missing`
 
-As of 1 December 2026, all 362 pytest tests passed, with 100% code coverage for `leafapp/`, `app/`, `scripts/`, `train.py` and `evaluate.py`. The measurement leaves out only the `if __name__ == "__main__":` lines that start a script.
+As of 1 December 2026, all 381 pytest tests passed, with 100% code coverage for `leafapp/`, `app/`, `scripts/`, `train.py` and `evaluate.py`. The measurement leaves out only the `if __name__ == "__main__":` lines that start a script.
 
 New features and bug fixes should include relevant tests to prevent existing functionality from breaking.
