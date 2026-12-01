@@ -52,6 +52,40 @@ SGP-7 identified `load_subset()` as generated and described the other data-loadi
 
 </details>
 
+<details>
+<summary>Application, deployment and scripts</summary>
+
+For `scripts/compute_norm_stats.py`, 15 of its 27 lines came from the original generated script. We matched nine lines to SGP-56 at 70%, one to SGP-66 at 40% and two to SGP-107 at 70%. Together these give `(15 × 1.00 + 9 × 0.70 + 1 × 0.40 + 2 × 0.70) / 27`, or approximately **85.6%**. For the UI, we traced `LeafImage` to SGP-88 and the extracted About-panel styles to the same ticket’s UI entry.
+
+| File | Lines covered / total | Estimated AI share of file | SGP ticket (lines × logged share) |
+|---|---:|---:|---|
+| `.github/workflows/deploy-check.yml` | 63/82 | 39.3%–62.4% | 49 (35 × 60%), 54 (22 × 40%), 87 (6 × 40%) |
+| `.github/workflows/tests.yml` | 17/19 | 64.2%–74.7% | 9 (16 × 70%), 104 (1 × 100%) |
+| `.gitignore` | 3/15 | 2%–82% | 25 (3 × 10%) |
+| `app/app.py` | 376/390 | 45.7%–49.3% | 4 (4 × 25%), 48 (1 × <25%), 49 (1 × 10%), 49 (3 × 70%), 54 (100 × 40%), 55 (15 × 40%), 64 (1 × 0%), 66 (1 × 40%), 71 (51 × 30%), 87 (128 × 40%), 88 (7 × 50%), 99 (10 × 60%), 102 (32 × 100%), 103 (15 × 100%), 104 (2 × 100%), 107 (5 × 70%) |
+| `app/components.py` | 45/48 | 60%–66.2% | 54 (9 × 40%), 66 (1 × 40%), 87 (16 × 40%), 88 (11 × 100%), 102 (6 × 100%), 107 (2 × 70%) |
+| `app/style.css` | 7/8 | 43.8%–56.2% | 88 (7 × 50%) |
+| `deployment/class_examples.lock.json` | 0/3 | Unknown | — |
+| `deployment/model.lock.json` | 16/16 | 42.5% | 49 (2 × 60%), 54 (14 × 40%) |
+| `deployment/run_local.ps1` | 17/24 | 41.7%–70.8% | 5 (13 × 60%), 49 (3 × 60%), 54 (1 × 40%) |
+| `deployment/run_local.sh` | 18/24 | 44.2%–69.2% | 5 (15 × 60%), 49 (2 × 60%), 54 (1 × 40%) |
+| `deployment/setup_and_run.ps1` | 26/27 | 58.1%–61.9% | 5 (23 × 60%), 49 (2 × 60%), 56 (1 × 70%) |
+| `deployment/setup_and_run.sh` | 30/31 | 59.4%–62.6% | 5 (22 × 60%), 49 (4 × 60%), 56 (4 × 70%) |
+| `pyproject.toml` | 10/11 | 61.8%–70.9% | 25 (3 × 10%), 94 (5 × 90%), 104 (2 × 100%) |
+| `render.yaml` | 32/32 | 59.4% | 49 (31 × 60%), 54 (1 × 40%) |
+| `requirements-deploy.txt` | 6/6 | 60% | 49 (6 × 60%) |
+| `requirements.txt` | 1/12 | 0.8%–92.5% | 25 (1 × 10%) |
+| `scripts/compute_norm_stats.py` | 27/27 | 85.6% | 31 (15 × 100%), 56 (9 × 70%), 66 (1 × 40%), 107 (2 × 70%) |
+| `scripts/evaluate_robustness.py` | 112/112 | 64.4% | 74 (110 × 65%), 96 (2 × 30%) |
+| `scripts/export_onnx.py` | 127/150 | 10.7%–26% | 35 (1 × 40%), 49 (114 × 10%), 66 (6 × 40%), 96 (6 × 30%) |
+| `scripts/fetch_class_examples_from_clearml.py` | 17/17 | 30% | 72 (17 × 30%) |
+| `scripts/fetch_models_from_clearml.py` | 37/37 | 38.4% | 49 (7 × 10%), 49 (5 × 70%), 54 (25 × 40%) |
+| `scripts/save_corruption_examples.py` | 15/15 | 69.7% | 74 (13 × 65%), 102 (2 × 100%) |
+| `scripts/save_example_images.py` | 54/54 | 29.4% | 64 (23 × 10%), 66 (1 × 40%), 72 (24 × 30%), 102 (6 × 100%) |
+| `scripts/upload_class_examples.py` | 23/23 | 30% | 72 (23 × 30%) |
+
+</details>
+
 ## How we checked AI-assisted work
 
 When we built our first CNN, we used Claude to understand how to connect the convolutional blocks. We chose the layer sizes and wrote the loop that connected them. For our first Gradio interface, we followed the Week 6 notebook and the Gradio documentation, then used Claude to review our code. We tested the interface locally with our trained models.
