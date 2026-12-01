@@ -86,6 +86,43 @@ For `scripts/compute_norm_stats.py`, 15 of its 27 lines came from the original g
 
 </details>
 
+<details>
+<summary>Automated tests</summary>
+
+We followed the tests when they moved under `tests/test_leafapp/` and `tests/test_scripts/`. We counted the duplicate SGP-12 log entry once. For example, all 66 lines of `test_save_example_images.py` came from SGP-104, which recorded 100% AI generation. In `tests/test_app.py`, SGP-104 accounted for only 25 of 714 lines. The other tickets supplied their own estimates.
+
+| File | Lines covered / total | Estimated AI share of file | SGP ticket (lines × logged share) |
+|---|---:|---:|---|
+| `tests/conftest.py` | 3/3 | 53.3% | 65 (2 × 60%), 66 (1 × 40%) |
+| `tests/shared_helpers.py` | 53/53 | 83.8% | 26 (4 × 30%), 29 (1 × 70%), 30 (1 × 70%), 66 (1 × 40%), 94 (46 × 90%) |
+| `tests/test_app.py` | 705/714 | 56.4%–57.7% | 49 (82 × 100%), 54 (132 × 40%), 55 (6 × 10%), 64 (23 × 20%), 66 (1 × 40%), 71 (74 × 40%), 72 (23 × 40%), 87 (202 × 40%), 88 (33 × 100%), 94 (23 × 90%), 99 (34 × 60%), 103 (36 × 100%), 104 (25 × 100%), 107 (11 × 70%) |
+| `tests/test_end_to_end.py` | 59/59 | 68.3% | 66 (1 × 40%), 90 (41 × 60%), 94 (17 × 90%) |
+| `tests/test_evaluate.py` | 93/106 | 72.4%–84.6% | 33 (8 × 60%), 65 (28 × 60%), 66 (1 × 40%), 94 (13 × 90%), 104 (43 × 100%) |
+| `tests/test_leafapp/test_checkpoints.py` | 28/35 | 54.3%–74.3% | 10 (9 × 60%), 26 (5 × 30%), 66 (1 × 40%), 94 (13 × 90%) |
+| `tests/test_leafapp/test_config.py` | 54/54 | 46.5% | 54 (46 × 40%), 66 (1 × 40%), 94 (7 × 90%) |
+| `tests/test_leafapp/test_corruptions.py` | 101/101 | 68.2% | 66 (1 × 40%), 74 (90 × 65%), 104 (10 × 100%) |
+| `tests/test_leafapp/test_data.py` | 185/185 | 91.3% | 7 (32 × 100%), 13 (11 × 50%), 31 (11 × 100%), 35 (2 × 70%), 56 (9 × 70%), 66 (1 × 40%), 94 (67 × 90%), 104 (52 × 100%) |
+| `tests/test_leafapp/test_early_stopping.py` | 20/20 | 49.5% | 22 (19 × 50%), 66 (1 × 40%) |
+| `tests/test_leafapp/test_eval_functions.py` | 161/162 | 92.8%–93.4% | 12 (60 × 100%), 48 (49 × 80%), 66 (1 × 40%), 94 (3 × 90%), 104 (48 × 100%) |
+| `tests/test_leafapp/test_eval_plots.py` | 56/57 | 80.3%–82% | 48 (18 × 80%), 65 (2 × 60%), 66 (1 × 40%), 74 (7 × 65%), 94 (28 × 90%) |
+| `tests/test_leafapp/test_labels.py` | 9/9 | 93.3% | 48 (8 × 100%), 66 (1 × 40%) |
+| `tests/test_leafapp/test_model_constructor.py` | 24/39 | 43.6%–82.1% | 51 (3 × 20%), 56 (10 × 70%), 66 (1 × 40%), 94 (10 × 90%) |
+| `tests/test_leafapp/test_models.py` | 132/153 | 39.2%–52.9% | 6 (7 × 25%), 13 (5 × 50%), 14 (89 × 50%), 26 (6 × 30%), 51 (18 × 20%), 66 (1 × 40%), 94 (6 × 90%) |
+| `tests/test_leafapp/test_optimizer_constructor.py` | 29/29 | 59.3% | 27 (28 × 60%), 66 (1 × 40%) |
+| `tests/test_leafapp/test_predict.py` | 135/135 | 84.7% | 17 (3 × 30%), 49 (101 × 100%), 54 (30 × 40%), 66 (1 × 40%) |
+| `tests/test_leafapp/test_tracking.py` | 444/464 | 62.4%–66.7% | 3 (32 × 70%), 28 (17 × 70%), 29 (63 × 70%), 33 (80 × 70%), 35 (16 × 70%), 59 (123 × 45%), 66 (1 × 40%), 94 (91 × 90%), 96 (21 × 30%) |
+| `tests/test_scripts/test_compute_norm_stats.py` | 36/36 | 89.2% | 56 (11 × 70%), 66 (1 × 40%), 104 (24 × 100%) |
+| `tests/test_scripts/test_evaluate_robustness.py` | 122/122 | 86.3% | 66 (1 × 40%), 74 (46 × 65%), 104 (75 × 100%) |
+| `tests/test_scripts/test_export_onnx.py` | 133/133 | 100% | 49 (15 × 100%), 104 (118 × 100%) |
+| `tests/test_scripts/test_fetch_class_examples_from_clearml.py` | 39/39 | 98.5% | 66 (1 × 40%), 72 (38 × 100%) |
+| `tests/test_scripts/test_fetch_models_from_clearml.py` | 38/38 | 40% | 54 (38 × 40%) |
+| `tests/test_scripts/test_save_corruption_examples.py` | 26/26 | 100% | 104 (26 × 100%) |
+| `tests/test_scripts/test_save_example_images.py` | 66/66 | 100% | 104 (66 × 100%) |
+| `tests/test_scripts/test_upload_class_examples.py` | 25/25 | 100% | 104 (25 × 100%) |
+| `tests/test_train.py` | 365/403 | 72.6%–82% | 10 (6 × 70%), 19 (7 × 70%), 29 (102 × 70%), 30 (34 × 70%), 35 (19 × 60%), 35 (8 × 70%), 56 (9 × 70%), 65 (10 × 60%), 66 (1 × 40%), 94 (92 × 90%), 96 (2 × 30%), 104 (75 × 100%) |
+
+</details>
+
 ## How we checked AI-assisted work
 
 When we built our first CNN, we used Claude to understand how to connect the convolutional blocks. We chose the layer sizes and wrote the loop that connected them. For our first Gradio interface, we followed the Week 6 notebook and the Gradio documentation, then used Claude to review our code. We tested the interface locally with our trained models.
