@@ -175,7 +175,7 @@ We grouped seed variants only when each file had the same line count, ticket and
 
 We used AI to help plan, draft and revise parts of the final report. In Data Preparation (about 50%), we used it to draft the first version, improve the wording and check figures against the project documentation and code. In Model and Training (about 55%), it helped us decide what to include and correct grammar. In the Conclusion (about 50%), we used it for the initial draft and grammar corrections.
 
-We estimated about 50% AI use in Experimental Evaluation and wrote Project Management without AI. These percentages are the authors’ estimates of AI involvement in their own sections.
+We estimated about 50% AI use in Experimental Evaluation and about 50% in UI and Deployment. We wrote Project Management without AI. These percentages are the authors’ estimates of AI involvement in their own sections.
 
 ## How we checked AI-assisted work
 
