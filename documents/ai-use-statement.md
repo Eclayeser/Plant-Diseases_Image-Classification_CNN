@@ -84,6 +84,7 @@ We estimated 0% generated content for `.gitignore` and `requirements.txt`. SGP-2
 | `scripts/fetch_models_from_clearml.py` | 37/37 | 38.4% | 49 (7 × 10%), 49 (5 × 70%), 54 (25 × 40%) |
 | `scripts/save_corruption_examples.py` | 15/15 | 69.7% | 74 (13 × 65%), 102 (2 × 100%) |
 | `scripts/save_example_images.py` | 54/54 | 29.4% | 64 (23 × 10%), 66 (1 × 40%), 72 (24 × 30%), 102 (6 × 100%) |
+| `scripts/time_deployed_app.py` | 128/128 | 100% | 105 (128 × 100%) |
 | `scripts/upload_class_examples.py` | 23/23 | 30% | 72 (23 × 30%) |
 
 </details>
@@ -91,13 +92,13 @@ We estimated 0% generated content for `.gitignore` and `requirements.txt`. SGP-2
 <details>
 <summary>Automated tests</summary>
 
-We followed the tests when they moved under `tests/test_leafapp/` and `tests/test_scripts/`. We counted the duplicate SGP-12 log entry once. For example, all 66 lines of `test_save_example_images.py` came from SGP-104, which recorded 100% AI generation. In `tests/test_app.py`, SGP-104 accounted for only 25 of 714 lines. The other tickets supplied their own estimates.
+We followed the tests when they moved under `tests/test_leafapp/` and `tests/test_scripts/`. We counted the duplicate SGP-12 log entry once. For example, all 66 lines of `test_save_example_images.py` came from SGP-104, which recorded 100% AI generation. In `tests/test_app.py`, SGP-104 accounted for only 25 of 719 lines. The other tickets supplied their own estimates.
 
 | File | Lines covered / total | Estimated AI share of file | SGP ticket (lines × logged share) |
 |---|---:|---:|---|
 | `tests/conftest.py` | 3/3 | 53.3% | 65 (2 × 60%), 66 (1 × 40%) |
 | `tests/shared_helpers.py` | 53/53 | 83.8% | 26 (4 × 30%), 29 (1 × 70%), 30 (1 × 70%), 66 (1 × 40%), 94 (46 × 90%) |
-| `tests/test_app.py` | 705/714 | 56.4% | 49 (82 × 100%), 54 (132 × 40%), 55 (6 × 10%), 64 (23 × 20%), 66 (1 × 40%), 71 (74 × 40%), 72 (23 × 40%), 87 (202 × 40%), 88 (33 × 100%), 94 (23 × 90%), 99 (34 × 60%), 103 (36 × 100%), 104 (25 × 100%), 107 (11 × 70%) |
+| `tests/test_app.py` | 710/719 | 56.7% | 49 (81 × 100%), 54 (132 × 40%), 55 (6 × 10%), 64 (23 × 20%), 66 (1 × 40%), 71 (74 × 40%), 72 (23 × 40%), 87 (202 × 40%), 88 (30 × 100%), 94 (23 × 90%), 99 (34 × 60%), 103 (36 × 100%), 104 (25 × 100%), 105 (9 × 100%), 107 (11 × 70%) |
 | `tests/test_end_to_end.py` | 59/59 | 68.3% | 66 (1 × 40%), 90 (41 × 60%), 94 (17 × 90%) |
 | `tests/test_evaluate.py` | 93/106 | 72.4% | 33 (8 × 60%), 65 (28 × 60%), 66 (1 × 40%), 94 (13 × 90%), 104 (43 × 100%) |
 | `tests/test_leafapp/test_checkpoints.py` | 28/35 | 54.3% | 10 (9 × 60%), 26 (5 × 30%), 66 (1 × 40%), 94 (13 × 90%) |
@@ -120,6 +121,7 @@ We followed the tests when they moved under `tests/test_leafapp/` and `tests/tes
 | `tests/test_scripts/test_fetch_models_from_clearml.py` | 38/38 | 40% | 54 (38 × 40%) |
 | `tests/test_scripts/test_save_corruption_examples.py` | 26/26 | 100% | 104 (26 × 100%) |
 | `tests/test_scripts/test_save_example_images.py` | 66/66 | 100% | 104 (66 × 100%) |
+| `tests/test_scripts/test_time_deployed_app.py` | 180/180 | 100% | 105 (180 × 100%) |
 | `tests/test_scripts/test_upload_class_examples.py` | 25/25 | 100% | 104 (25 × 100%) |
 | `tests/test_train.py` | 365/403 | 72.6% | 10 (6 × 70%), 19 (7 × 70%), 29 (102 × 70%), 30 (34 × 70%), 35 (19 × 60%), 35 (8 × 70%), 56 (9 × 70%), 65 (10 × 60%), 66 (1 × 40%), 94 (92 × 90%), 96 (2 × 30%), 104 (75 × 100%) |
 
