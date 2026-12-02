@@ -18,7 +18,7 @@ A web app that identifies plant diseases from a photo of a leaf. For a single ph
 
 ## Main Links
 
-The full list of project links is in [`ProjectLinks.md`](ProjectLinks.md).
+The full list of project links is in `ProjectLinks.md` in the submission folder.
 
 - **Repository:** https://github.com/Eclayeser/Plant-Diseases_Image-Classification_CNN
 - **Live app:** https://plant-disease-classifier-4r08.onrender.com (free tier: the first visit after 15 idle minutes takes about a minute)
@@ -56,9 +56,10 @@ The ClearML links need access to Pumpkin Jr's workspace. The live app runs the m
 | `leafapp/` | Shared library: data pipeline, models, training helpers, evaluation, ClearML tracking and ONNX inference |
 | `configs/` | YAML configs for every training run (data, model and hyperparameters) |
 | `app/` | Gradio web app (single image and batch prediction) |
-| `scripts/` | ONNX export, model download from ClearML, example images, timing the live app |
-| `deployment/`, `render.yaml` | Models pinned for deployment, local run scripts and the Render configuration |
+| `scripts/` | ONNX export; uploading and downloading models and example images from ClearML; robustness evaluation; normalisation statistics; example images; timing the live app |
+| `deployment/`, `render.yaml` | Models and example images pinned for deployment (`model.lock.json`, `class_examples.lock.json`), local run scripts and guide, and the Render configuration |
 | `tests/`, `.github/workflows/` | Pytest suite and CI (`tests.yml`, `deploy-check.yml`) |
+| `requirements.txt`, `requirements-deploy.txt`, `pyproject.toml` | Full dependencies for training and development; the smaller set the app needs (no torch); test and coverage settings |
 
 See [`documents/architecture.md`](documents/architecture.md) for how these parts connect.
 
@@ -98,6 +99,10 @@ Requires Python 3.12. Clone the repository:
 git clone https://github.com/Eclayeser/Plant-Diseases_Image-Classification_CNN.git
 cd Plant-Diseases_Image-Classification_CNN
 ```
+
+If you have the submission zip, skip the clone: open a terminal in the `github-folder/` folder instead, and run every command below from there.
+
+The tests run without any accounts. Training, evaluation and running the app need ClearML credentials (see [Running ClearML](#running-clearml)), and training and evaluation download PlantVillage from Hugging Face on first use.
 
 Create and activate a virtual environment, then install the dependencies:
 
@@ -183,7 +188,7 @@ python evaluate.py --task-id <training task ID> --artifact final_checkpoint --re
 - Needs ClearML online, so it won't work in offline mode.
 
 ### What it produces
-- Each evaluation is its own ClearML task, tagged `@task-type:evaluate.py` and `@split:<split>`. It logs the final metrics (Scalars → Summary), the confusion matrix and training curve (Debug Samples), and the report (Artifacts).
+- Each evaluation is its own ClearML task, tagged `@task-type:evaluate.py` and `@split:<split>`. It logs the final metrics (Scalars → Summary), the confusion matrix, the misclassified-images grid and the training curve (Debug Samples), and the report (Artifacts).
 - The report and diagrams are also saved locally to `outputs/eval_reports/` and `outputs/diagrams/`.
 - `--split` is `validation` by default, so the test set isn't used by accident while you're still choosing between models.
 
