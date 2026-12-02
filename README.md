@@ -70,13 +70,14 @@ See [`documents/architecture.md`](documents/architecture.md) for how these parts
 |---|---|---|
 | **PyTorch, torchvision** | Building and training the CNNs and ResNet18; image transforms and augmentation | Standard deep-learning library; pretrained ResNet18 weights available in torchvision |
 | **Hugging Face Datasets** | Loading PlantVillage ([`DScomp380/plant_village`](https://huggingface.co/datasets/DScomp380/plant_village)) | Downloads and caches the dataset, so it never has to be stored in the repository |
-| **ClearML** | Experiment tracking: metrics, plots, checkpoints and the published ONNX models | Every run is recorded with its config and tags, so results can be compared and reproduced; shared workspace for the whole team |
+| **ClearML** | Experiment tracking: training, evaluation and robustness runs with their metrics, plots and checkpoints; the published ONNX models; and the example images as a ClearML Dataset | Every run is recorded with its config and tags, so results can be compared and reproduced; shared workspace for the whole team |
 | **scikit-learn, matplotlib, seaborn** | Evaluation metrics, confusion matrices and plots | Well-tested metric implementations and standard plotting |
 | **ONNX, ONNX Runtime** | Exporting trained models and running them in the app | The app runs without torch, which keeps the deployment small enough for Render's free tier |
 | **Gradio** | The web interface | Builds an interactive ML demo in Python with little code |
 | **Render** | Hosting the live app | Free tier, deploys automatically from `main` |
 | **GitHub Actions** | CI: runs the tests and the deployment check on every push | Catches broken code before it is merged |
 | **pytest, pytest-cov** | Unit, integration and end-to-end tests with coverage | See [`documents/testing.md`](documents/testing.md) |
+| **PyYAML** | Reading the experiment configs in `configs/` | Every run is defined by a config file, so no hyperparameters are hardcoded |
 
 ### Collaboration tools
 
