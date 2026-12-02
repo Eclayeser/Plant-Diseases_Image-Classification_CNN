@@ -225,7 +225,7 @@ The app is public, requires no login and, like every Gradio app, also accepts AP
 |---|---|
 | In the app | A note that predictions come from AI models and can be wrong; "not a diagnosis" on both tabs; a "Read more" panel with the intended use, the training data, the 14 crops and the known limitations, linking to this card; after a prediction, three example photos of the predicted class; a notice on both tabs saying what a flag report saves |
 | In the repository | This card, the success criteria fixed before the test-set evaluation, a write-up of every experiment with its ClearML tasks, and all of the code |
-| Use of AI tools | Declared per file in `AI_USE.md` |
+| Use of AI tools | Declared for each change in `AI_USE.md`, and summarised in our AI use statement (`AIuse.md` in the submission folder) |
 | Kept in place by | `test_description_says_not_a_diagnosis` and `test_about_panel_explains_the_models` |
 
 Explainability is limited, because the models have between 1.0 and 11.2 million weights and cannot be interpreted by inspection. No explanation method such as LIME or SHAP is implemented, so the app does not show which part of the leaf led to a label. The user sees the five most likely classes with their probabilities and three example photos of the predicted class. The photos show what that class looks like and do not explain which part of the user's photo led to the label. Developers have a confusion matrix and per-class error rates for every evaluation, stored in ClearML and summarised in the write-ups. The probabilities come directly from the model, and their calibration was not checked, that is, whether predictions shown at 90% are correct nine times out of ten.

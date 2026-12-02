@@ -46,7 +46,7 @@ The ClearML links need access to Pumpkin Jr's workspace. The live app runs the m
 | [`documents/meetings/`](documents/meetings/) | Summaries of the team meetings |
 | [`deployment/LOCAL_DEPLOYMENT.md`](deployment/LOCAL_DEPLOYMENT.md) | Detailed guide to running the app locally |
 | [`app/about_models.md`](app/about_models.md) | Intended use and limitations, shown in the app's "Read more" panel |
-| [`AI_USE.md`](AI_USE.md) | AI use declared per file and change |
+| [`AI_USE.md`](AI_USE.md) | AI use declared change by change: each entry names the issue, the author and the files changed, and describes what the AI did |
 
 ## Codebase
 
