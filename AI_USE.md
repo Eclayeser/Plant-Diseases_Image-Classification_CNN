@@ -666,7 +666,7 @@ Approximate share of AI-generated code: 60%.
 - For N4, I chose to time the live app with a script that sends random test photos, instead of timing it by hand. Claude wrote `scripts/time_deployed_app.py` and its tests, and updated `documents/testing.md` and `README.md`. I ran the script against the live app, reviewed the changes and ran the tests.
 - Approximate share of AI-generated code: 50% of the changed lines
 
-## READM.md, documents/model_card.md (SGP-79, Mario Cavicchioli)
+## README.md, documents/model_card.md (SGP-79, Mario Cavicchioli)
 
 - Updated descriptions to match changes in the repository files.
 - Approximate share of AI-generated text: 0%

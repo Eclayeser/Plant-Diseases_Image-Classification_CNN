@@ -126,12 +126,14 @@ Every training and evaluation run is recorded as a task in ClearML: metrics for 
 
 ### Setting up
 
-`clearml` is installed with `requirements.txt`. Run:
+`clearml` is installed with `requirements.txt`.
+
+Create your own credentials in Pumpkin Jr's workspace: first switch to it (profile icon > under Switch to workspace, select Pumpkin Jr's workspace), then go to profile icon > Settings > Workspace > Create new credentials. Then run:
 
 ```bash
 clearml-init
 ```
-and paste the API credentials from the ClearML WebUI (Profile Settings > Workspace > Create new credentials). If you have run it before, edit `access_key` and `secret_key` in `~/clearml.conf` (Windows: `C:\Users\<username>\clearml.conf`) instead.
+and paste the API credentials from the ClearML WebUI. If you have run it before, edit `access_key` and `secret_key` in `~/clearml.conf` (Windows: `C:\Users\<username>\clearml.conf`) instead.
 
 ### Tags
 
@@ -192,6 +194,12 @@ python evaluate.py --task-id <training task ID> --artifact final_checkpoint --re
 - The report and diagrams are also saved locally to `outputs/eval_reports/` and `outputs/diagrams/`.
 - `--split` is `validation` by default, so the test set isn't used by accident while you're still choosing between models.
 
+### Robustness to corrupted photos
+
+```bash
+python -m scripts.evaluate_robustness --task-id <training task ID> --responsible "<your name>"
+```
+Evaluates the model on copies of the validation split (or `--split test`) under darkening, rotation, blur, noise and JPEG compression, each at three levels of severity. Each run is its own ClearML task, with the results attached as a CSV. `--limit <N>` uses only the first N images, for a quick check.
 
 ## Running the tests
 
