@@ -2,7 +2,7 @@
 
 from torch import nn
 
-from leafapp.data import DEFAULT_IMAGE_SIZE, NUM_CLASSES
+from leafapp.config import DEFAULT_IMAGE_SIZE, NUM_CLASSES
 
 DEFAULT_CHANNELS = (16, 32, 64)  # output channels of the three baseline blocks
 DEFAULT_DROPOUT_P = 0.2

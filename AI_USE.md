@@ -648,3 +648,20 @@ Approximate share of AI-generated code: 60%.
 
 - Claude found the bug while reviewing the code, wrote the fix and the test, and updated the privacy row of the model card. After Mark's review it also made the batch tab use a photo with damaged EXIF data unturned, as the single-image tab does, with a test. I reviewed the changes and ran the tests.
 - Approximate share of AI-generated code: 100% of the changed lines
+
+## tests/, app/app.py, pyproject.toml, .github/workflows/tests.yml (SGP-104, Illia Putintsev)
+
+- Claude measured the coverage of the entry points and scripts, wrote the 24 new tests and the coverage settings, and updated the figures in `documents/testing.md` and `README.md`. I reviewed the changes and ran the tests.
+- Claude then checked the tests by making small changes to the code, one at a time, and seeing whether any test failed. Where none did, it wrote or strengthened a test: 24 more tests and 10 strengthened ones. It also switched off Gradio's usage analytics in `app/app.py`, so the tests send no web requests.
+- Approximate share of AI-generated code: 100% of the changed lines
+
+## leafapp/config.py, leafapp/data.py, leafapp/models/, leafapp/eval_plots.py, scripts/compute_norm_stats.py, app/app.py, app/components.py, tests/test_app.py, documents/testing.md (SGP-107, Illia Putintsev)
+
+- After Mario's review of SGP-102, Claude moved `NUM_CLASSES` and `DEFAULT_IMAGE_SIZE` to `leafapp/config.py`, made the prediction chart draw a bar for every prediction it is given, wrote the test for it and added two comments. I reviewed the changes and ran the tests.
+- Approximate share of AI-generated code: 70% of the changed lines
+
+## documents/requirements_and_success_criteria.md, tests/test_app.py, scripts/time_deployed_app.py, tests/test_scripts/test_time_deployed_app.py, documents/testing.md, README.md (SGP-105, Illia Putintsev)
+
+- Claude checked the success criteria F5, F7, N3, N5 and N6 against the tests, the two workflows and the experiment write-ups, and drafted their results. It drafted the results for F6 and N4 from my check of the live app and my runs of the timing script. The two tests named for N6 checked less than the criterion states, so Claude extended them.
+- For N4, I chose to time the live app with a script that sends random test photos, instead of timing it by hand. Claude wrote `scripts/time_deployed_app.py` and its tests, and updated `documents/testing.md` and `README.md`. I ran the script against the live app, reviewed the changes and ran the tests.
+- Approximate share of AI-generated code: 50% of the changed lines

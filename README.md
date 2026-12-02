@@ -56,7 +56,7 @@ The ClearML links need access to Pumpkin Jr's workspace. The live app runs the m
 | `leafapp/` | Shared library: data pipeline, models, training helpers, evaluation, ClearML tracking and ONNX inference |
 | `configs/` | YAML configs for every training run (data, model and hyperparameters) |
 | `app/` | Gradio web app (single image and batch prediction) |
-| `scripts/` | ONNX export, model download from ClearML, example images |
+| `scripts/` | ONNX export, model download from ClearML, example images, timing the live app |
 | `deployment/`, `render.yaml` | Models pinned for deployment, local run scripts and the Render configuration |
 | `tests/`, `.github/workflows/` | Pytest suite and CI (`tests.yml`, `deploy-check.yml`) |
 
@@ -191,7 +191,7 @@ python evaluate.py --task-id <training task ID> --artifact final_checkpoint --re
 
 ```bash
 python -m pytest tests/
-python -m pytest tests/ --cov --cov-report=term-missing   # also shows line coverage of leafapp/ and app/
+python -m pytest tests/ --cov --cov-report=term-missing   # also shows line coverage of leafapp/, app/, scripts/, train.py and evaluate.py
 ```
 
 See [`documents/testing.md`](documents/testing.md) for what is tested at each level and why.
@@ -236,6 +236,7 @@ Live at: https://plant-disease-classifier-4r08.onrender.com
 - On the free tier, the app sleeps after 15 minutes without visitors, and the
   first visit after that takes about a minute.
 - Only the selected model is kept in memory, because of the free tier's memory limit. Switching models reloads it, so the first prediction after a switch is slower.
+- To time the live app and send it the largest inputs it accepts, open it in a browser so that it is awake and run `python -m scripts.time_deployed_app`. The script uses random photos from the test set.
 
 ### Changing the deployed model
 

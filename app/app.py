@@ -1,6 +1,7 @@
 """Build and launch the Gradio interface for single and batch leaf predictions."""
 
 import argparse
+from itertools import cycle
 import logging
 import os
 from pathlib import Path
@@ -21,7 +22,7 @@ from leafapp.predict import LeafClassifier, ModelManager
 
 LOGGER = logging.getLogger(__name__)
 TOP_K = 5  # predictions shown for one photo
-COLORS = ["#2e7d32", "#1565c0", "#ef8f00", "#d84315", "#6a1b9a"]  # one colour per rank
+COLORS = ["#2e7d32", "#1565c0", "#ef8f00", "#d84315", "#6a1b9a"]  # one colour per rank, starting again after the last
 APP_DIR = Path(__file__).parent
 GALLERY_DIR = APP_DIR / "gallery"
 EXAMPLES_FOR_PREDICTED_DIR = APP_DIR / "class_examples"
@@ -50,13 +51,14 @@ SHARED_SETTINGS = {  # settings used by both tabs
     "flagging_mode": "never",
     "delete_cache": UPLOAD_CLEANUP,
     "article": ABOUT_MODELS,
+    "analytics_enabled": False,  # send no usage statistics or version checks to Gradio
 }
 
 def prediction_chart_html(names, percents):
-    """Show the top 5 predictions as horizontal bars."""
-    rows = [f"<h3>Top {TOP_K} Predictions</h3>"]
+    """Show the top predictions as horizontal bars, one bar per name."""
+    rows = [f"<h3>Top {len(names)} Predictions</h3>"]
 
-    for i, (name, percent, color) in enumerate(zip(names, percents, COLORS)):
+    for i, (name, percent, color) in enumerate(zip(names, percents, cycle(COLORS))):
         weight = "bold" if i == 0 else "normal"
 
         name_html = f'<p style="font-weight:{weight}; margin:10px 0 4px;">{name}</p>'
@@ -454,6 +456,7 @@ def build_deployed_ui(model_dir=None):
     demo = gr.TabbedInterface(
         list(build_deployed_interfaces(model_dir)),
         tab_names=["Single image", "Batch prediction"],
+        analytics_enabled=False,  # TabbedInterface does not take this setting from its tabs
     )
     demo.title = APP_TITLE  # browser tab title, otherwise it says "Gradio"
     demo.delete_cache = UPLOAD_CLEANUP  # TabbedInterface does not take this setting from its tabs

@@ -1,9 +1,10 @@
 # Holds shared settings for Python development tools and tests.
 [tool.coverage.run]
-source = ["leafapp", "app"]
+source = ["leafapp", "app", "scripts", "train", "evaluate"]
 
 [tool.coverage.report]
 show_missing = true
+exclude_also = ["if __name__ == .__main__.:"]
 
 [tool.pytest.ini_options]
 filterwarnings = [
