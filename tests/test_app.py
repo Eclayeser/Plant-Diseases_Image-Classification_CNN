@@ -330,10 +330,12 @@ def test_usage_analytics_are_switched_off(tmp_path, monkeypatch):
 
 
 def test_description_says_not_a_diagnosis():
-    """The app tells users its prediction is not a diagnosis."""
-    demo = build_ui(FakeClassifier(PREDICTIONS))
+    """Both tabs tell users that the prediction is not a diagnosis."""
+    single = build_ui(FakeClassifier(PREDICTIONS))
+    batch = build_batch_ui(FakeClassifier(PREDICTIONS))
 
-    assert "not a diagnosis" in demo.description
+    assert "not a diagnosis" in single.description
+    assert "not a diagnosis" in batch.description
 
 
 def test_predict_warns_when_no_leaf_found():
@@ -449,11 +451,14 @@ def test_single_prediction_handles_value_error(monkeypatch):
 
 
 def test_about_panel_explains_the_models():
-    """The About panel warns that predictions can be wrong and lists the known limitations."""
+    """The About panel warns that predictions can be wrong and says what the tool is for and where it fails."""
     demo = build_ui(FakeClassifier(PREDICTIONS))
 
     assert "can be wrong" in demo.article
+    assert "Intended use" in demo.article
+    assert "14 crops" in demo.article
     assert "Known limitations" in demo.article
+    assert "documents/model_card.md" in demo.article, "The panel should link to the model card"
 
 
 def test_image_input_uses_the_normal_image_box():

@@ -16,7 +16,7 @@ Explains the project structure and how its components connect.
 | `configs/` | YAML configs for training runs (data processing, model type and hyperparameters). |
 | `train.py` | Entry point for training a model from a config. |
 | `evaluate.py` | Entry point for evaluating a checkpoint (local or from a ClearML task). |
-| `scripts/` | ONNX export, model and class-example download, robustness evaluation, example images and normalisation statistics. |
+| `scripts/` | ONNX export, model and class-example download, robustness evaluation, example images, normalisation statistics and timing the deployed app. |
 | `app/` | Gradio UI that serves predictions from the deployed ONNX models. |
 | `deployment/` | `model.lock.json` (name and ClearML ID of each deployed model), `class_examples.lock.json` (ClearML dataset of example images) and the local run scripts. Models download into `deployment/model/<model ID>/` (git-ignored). |
 | `render.yaml` | Render service configuration for the cloud deployment. |
