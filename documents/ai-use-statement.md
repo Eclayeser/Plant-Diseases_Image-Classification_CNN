@@ -171,6 +171,12 @@ We grouped seed variants only when each file had the same line count, ticket and
 
 </details>
 
+## AI use in the final report
+
+We used AI to help plan, draft and revise parts of the final report. In Data Preparation (about 50%), we used it to draft the first version, improve the wording and check figures against the project documentation and code. In Model and Training (about 55%), it helped us decide what to include and correct grammar. In the Conclusion (about 50%), we used it for the initial draft and grammar corrections.
+
+We estimated about 50% AI use in Experimental Evaluation and wrote Project Management without AI. These percentages are the authors’ estimates of AI involvement in their own sections.
+
 ## How we checked AI-assisted work
 
 When we built our first CNN, we used Claude to understand how to connect the convolutional blocks. We chose the layer sizes and wrote the loop that connected them. For our first Gradio interface, we followed the Week 6 notebook and the Gradio documentation, then used Claude to review our code. We tested the interface locally with our trained models.
