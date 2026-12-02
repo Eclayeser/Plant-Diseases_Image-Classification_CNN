@@ -1,1 +1,5 @@
-# Holds fixtures and setup shared by the tests.
+"""Use a headless Matplotlib backend for the test suite."""
+
+import matplotlib
+
+matplotlib.use("Agg")

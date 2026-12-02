@@ -1,4 +1,15 @@
-outputs/
+# Ignore the local Python environment and generated caches.
+/.venv/
 __pycache__/
+*.py[cod]
+outputs/
 .pytest_cache/
-.venv/
+*.pt
+.coverage
+htmlcov/
+coverage.xml
+.DS_Store
+.gradio/
+deployment/model/
+app/*.pyi
+app/class_examples/

@@ -1,8 +1,9 @@
-"""Shared evaluation functions: metrics calculations and plotting"""
+"""Shared evaluation metrics and error analysis."""
 
 from typing import Any
 from pathlib import Path
 from sklearn.metrics import (
+    
     f1_score,
     accuracy_score,
     precision_score,
@@ -14,36 +15,36 @@ import numpy as np
 import torch
 from torch import nn
 from torch.utils.data import DataLoader
-import matplotlib.pyplot as plt
-import seaborn
 
-ROOT = Path(__file__).resolve().parent.parent
+from leafapp.config import ROOT
+
+METRIC_DECIMALS = 6  # decimal places kept in the reported metrics
 
 
 def calculate_f1_score(true_labels, predicted_labels) -> float:
     f1 = f1_score(
         true_labels, predicted_labels, average="macro", zero_division=0
     )
-    return round(f1, 6)
+    return round(f1, METRIC_DECIMALS)
 
 
 def calculate_precision(true_labels, predicted_labels) -> float:
     precision = precision_score(
         true_labels, predicted_labels, average="macro", zero_division=0
     )
-    return round(precision, 6)
+    return round(precision, METRIC_DECIMALS)
 
 
 def calculate_accuracy(true_labels, predicted_labels) -> float:
     accuracy = accuracy_score(true_labels, predicted_labels)
-    return round(accuracy, 6)
+    return round(accuracy, METRIC_DECIMALS)
 
 
 def calculate_recall(true_labels, predicted_labels) -> float:
     recall = recall_score(
         true_labels, predicted_labels, average="macro", zero_division=0
     )
-    return round(recall, 6)
+    return round(recall, METRIC_DECIMALS)
 
 
 def calculate_confusion_matrix(true_labels, predicted_labels, labels_pool: list[str]) -> np.ndarray:
@@ -53,6 +54,33 @@ def calculate_confusion_matrix(true_labels, predicted_labels, labels_pool: list[
     return cm
 
 
+def calculate_most_confused_pairs(cm, class_names, top_k=5) -> list[tuple[int, str, str]]:
+    """
+    List the most common mistakes in a confusion matrix, biggest first.
+
+    cm has true classes as rows and predicted classes as columns. Each record is
+    (count, true class, predicted class), so the direction of a mistake is kept:
+    Correct predictions (the diagonal) and empty cells are skipped, and at most
+    top_k records are returned.
+    """
+    out = []
+    n = len(cm)
+    for row in range(n):
+        for col in range(n):
+            num = int(cm[row][col])
+            if col != row and num > 0:
+                out.append((num, class_names[row], class_names[col]))
+    
+    return sorted(out, reverse=True)[:top_k]
+
+
+def format_most_confused_pairs(pairs) -> str:
+    confused_pair_lines = []
+    for count, true_name, predicted_name in pairs:
+        confused_pair_lines.append(f" - {true_name} -> {predicted_name}: {count}")
+    return "\n".join(confused_pair_lines)
+
+    
 def calculate_top_k_accuracy(true_labels, logits, k: int) -> float:
     """
     Fraction of samples whose true class is among the k highest logits.
@@ -68,7 +96,7 @@ def calculate_top_k_accuracy(true_labels, logits, k: int) -> float:
         .item()
     )
 
-    return round(top_k_accuracy, 6)
+    return round(top_k_accuracy, METRIC_DECIMALS)
 
 
 def calculate_per_class_metrics(
@@ -103,6 +131,53 @@ def calculate_per_class_metrics(
     return (per_class_dict, per_class_to_print)
 
 
+LABEL_METRICS = {
+    "accuracy": calculate_accuracy,
+    "precision": calculate_precision,
+    "f1": calculate_f1_score,
+    "recall": calculate_recall,
+}
+TOP_K_METRICS = {"top-3-accuracy": 3, "top-5-accuracy": 5}
+
+
+def collect_logits(
+        model: nn.Module,
+        loader: DataLoader,
+        device: torch.device | str,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+    """Run the model over the loader and return all logits and true labels on the CPU."""
+    model.eval()
+    logits_batches, labels_batches = [], []
+    with torch.no_grad():
+        for batch in loader:
+            images, labels = batch["pixels"].to(device), batch["label"].to(device)
+            logits_batches.append(model(images).cpu())
+            labels_batches.append(labels.cpu())
+
+    if not logits_batches:
+        raise ValueError("The loader produced no samples, so the metrics can't be computed")
+    return torch.cat(logits_batches), torch.cat(labels_batches)
+
+
+def calculate_one_metric(
+        metric: str,
+        true_labels: torch.Tensor,
+        logits: torch.Tensor,
+        predicted_labels: torch.Tensor,
+        class_names: list[str],
+    ) -> Any:
+    """Compute one named metric from the collected labels and logits."""
+    if metric in LABEL_METRICS:
+        return LABEL_METRICS[metric](true_labels, predicted_labels)
+    if metric in TOP_K_METRICS:
+        return calculate_top_k_accuracy(true_labels, logits, TOP_K_METRICS[metric])
+    if metric == "per-class-metrics":
+        return calculate_per_class_metrics(true_labels, predicted_labels, class_names)
+    if metric == "confusion-matrix":
+        return calculate_confusion_matrix(true_labels, predicted_labels, class_names)
+    raise ValueError(f"{metric} metric is not recognised")
+
+
 def calculate_metrics_per_loader(
         model: nn.Module,
         loader: DataLoader,
@@ -118,161 +193,63 @@ def calculate_metrics_per_loader(
     rather than averaged per batch.
 
     Returns:
-        Dict mapping metric name to value.
+        A dictionary of requested metrics, with "loss" when a criterion is
+        supplied. "per-class-metrics" contains (report_dict, printable_report).
     """
-    final_metrics = {}
     if metrics_list is None and criterion is None:
-            # avoid the run as no metrics were requested
-            return final_metrics
+        return {}  # nothing was requested, so the model is not run
 
+    logits, true_labels = collect_logits(model, loader, device)
+
+    final_metrics = {}
+    if criterion is not None:
+        final_metrics["loss"] = criterion(logits, true_labels).item()
+
+    predicted_labels = logits.argmax(dim=1)
+    for metric in metrics_list or []:
+        final_metrics[metric] = calculate_one_metric(
+            metric, true_labels, logits, predicted_labels, class_names
+        )
+    return final_metrics
+
+def collect_misclassified_images(model, loader, device, wanted_pairs, max_images=16):
+    """Collect examples matching the (true class ID, predicted class ID) pairs in wanted_pairs.
+
+    Return up to max_images examples across all pairs in loader order.
+    Each example is a (CPU image tensor, true class ID, predicted class ID) tuple.
+    """
+    if max_images < 0:
+        raise ValueError(f"max_images must be 0 or more, got {max_images}")
+    if max_images == 0 or not wanted_pairs:
+        return []
+    
     model.eval()
-    logits_batches, labels_batches = [], []
-
-    calc_dispatcher = {
-        "accuracy": calculate_accuracy,
-        "precision": calculate_precision,
-        "f1": calculate_f1_score,
-        "recall": calculate_recall,
-    }
-    other_accepted_metrics = [
-        "top-3-accuracy",
-        "top-5-accuracy",
-        "per-class-metrics",
-        "confusion-matrix"
-    ]
-
+    misclassified = []
     with torch.no_grad():
         for batch in loader:
             images, labels = batch["pixels"], batch["label"]
             images, labels = images.to(device), labels.to(device)
-
             logits = model(images)
-
-            logits_batches.append(logits.cpu())
-            labels_batches.append(labels.cpu())
+            predictions = logits.argmax(dim=1)
+            wrong = predictions != labels
             
-
-    if not logits_batches:
-        raise ValueError("The loader produced no samples, so the metrics can't be computed")
-
-    final_logits = torch.cat(logits_batches)
-    true_labels = torch.cat(labels_batches)
-
-    # calculate loss with regard to provided criterion
-    if criterion is not None:
-        final_metrics["loss"] = criterion(final_logits, true_labels).item()
-
-    # calculate other metrics
-    if metrics_list is not None:
-        predicted_labels = final_logits.argmax(dim=1)
-
-        for metric in metrics_list:
-            if metric in calc_dispatcher:
-                final_metrics[metric] = calc_dispatcher[metric](true_labels, predicted_labels)
-            elif metric in other_accepted_metrics:
-                if metric.startswith("top-") and metric.endswith("-accuracy"):
-                    final_metrics[metric] = calculate_top_k_accuracy(true_labels, final_logits, int(metric.split("-")[1]))
-                elif metric == "per-class-metrics":
-                    final_metrics[metric] = calculate_per_class_metrics(true_labels, predicted_labels, class_names)
-                elif metric == "confusion-matrix":
-                    final_metrics[metric] = calculate_confusion_matrix(true_labels, predicted_labels, class_names)
+            for image, true_label, predicted_label in zip(
+                images[wrong], labels[wrong], predictions[wrong]
+            ):
+                true_class, guessed_class = int(true_label), int(predicted_label)
+                if (true_class, guessed_class) in wanted_pairs:
+                    misclassified.append((image.cpu(), true_class, guessed_class))
+                    if len(misclassified) == max_images:
+                        return misclassified
                 
-            else:
-                raise ValueError(f"{metric} metric is not recognised")
-
-    return final_metrics
-
-
-# --- Plotting Functions ----
-
-def plot_and_save_training_curve(
-        history_metrics: dict[str, dict[str, list[float]]],
-        plot_path: str | Path,
-        exclude_metrics: list[str]|None = None,
-        exclude_run_types: list[str]|None = None,
-        show: bool = False
-    ) -> None:
-    """
-    Plot per-epoch historical metrics, one subplot per metric, and save the figure.
-    """
-    exclude_metrics = exclude_metrics or []
-    exclude_run_types = exclude_run_types or []
-    
-
-    metrics_to_plot = {
-        name: runs for name, runs in history_metrics.items() if name not in exclude_metrics
-    }
-    if not metrics_to_plot:
-        return
-
-
-    fig, axes = plt.subplots(1, len(metrics_to_plot), figsize=(12, 4), squeeze=False)
-    i = 0
-    axes = axes[0]
-
-    for metric_name, metrics in metrics_to_plot.items():
-        for run_type in metrics.keys():
-            if run_type in exclude_run_types:
-                continue
-
-            metrics_array = metrics[run_type]
-            epochs = range(1, len(metrics_array) + 1)
-            axes[i].plot(epochs, metrics_array, label=run_type.capitalize())
-        
-        axes[i].set_title(f"CNN {metric_name.capitalize()}")
-        axes[i].set_xlabel("Epoch")
-        axes[i].set_ylabel(f"{metric_name.capitalize()}")
-        axes[i].legend()
-        axes[i].grid(alpha=0.3)
-
-        i += 1
-
-    plt.tight_layout()
-
-    # save
-    plot_path = ROOT / plot_path
-    plot_path.parent.mkdir(parents=True, exist_ok=True)
-    plt.savefig(plot_path, dpi=150, bbox_inches="tight")
-
-    if show:
-        plt.show()
-    plt.close()
-
-def plot_and_save_confusion_matrix(
-        confusion_matrix: np.ndarray,
-        class_names: list[str],
-        plot_path: str | Path,
-        show: bool = False
-    ) -> None:
-    plt.figure(figsize=(20, 17))
-
-    seaborn.heatmap(
-        confusion_matrix,
-        annot=True,
-        fmt="d",
-        cmap="Blues",
-        xticklabels=class_names,
-        yticklabels=class_names
-    )
-
-    plt.xlabel("Predicted Label")
-    plt.ylabel("Actual Label")
-    plt.title("CNN Confusion Matrix")
-
-    plt.xticks(rotation=60, ha="right")
-    plt.tight_layout()
-
-    # save
-    plot_path = ROOT / plot_path
-    plot_path.parent.mkdir(parents=True, exist_ok=True)
-    plt.savefig(plot_path, dpi=150, bbox_inches="tight")
-
-    if show:
-        plt.show()
-    plt.close()
+    return misclassified
 
 
 def save_evaluation_report(written_report: str, report_path: str|Path) -> None:
+    """Write the report, creating parent folders and overwriting any existing file.
+
+    Relative paths start at the project root.
+    """
     report_path = ROOT / report_path
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(written_report, encoding="utf-8")
