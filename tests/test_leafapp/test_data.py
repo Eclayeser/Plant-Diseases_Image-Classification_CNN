@@ -44,8 +44,18 @@ def fake_plant_village(monkeypatch):
         },
         features=features,
     )
-    monkeypatch.setattr(data, "load_dataset", lambda name, split: rows)
+
+    def fake_load_dataset(name, split):
+        assert (name, split) == (data.DATASET_NAME, "train"), "load_subset should read the train split of plant_village"
+        return rows
+
+    monkeypatch.setattr(data, "load_dataset", fake_load_dataset)
     return rows
+
+
+def row_ids(loader):
+    """The ids of the rows behind a loader, in order, read without transforming the photos."""
+    return list(loader.dataset.with_format(None)["id"])
 
 
 def test_transforms_give_right_shape_and_range():
@@ -75,11 +85,11 @@ def test_no_augment_reuses_eval_transform():
 
 
 def test_batch_transform_converts_each_photo():
-    """The batch transform converts every photo and keeps the labels."""
+    """The batch transform converts every photo, also a greyscale one, and keeps the labels."""
     photo = Image.new("RGB", (256, 256), color=(120, 200, 80))
     _, eval_tf = make_transforms(64)
     transform_batch = make_batch_transform(eval_tf)
-    out = transform_batch({"image": [photo, photo], "label": [3, 7]})
+    out = transform_batch({"image": [photo, photo.convert("L")], "label": [3, 7]})
     assert len(out["pixels"]) == 2
     assert all(x.shape == (3, 64, 64) for x in out["pixels"])
     assert out["label"] == [3, 7]
@@ -97,6 +107,22 @@ def test_split_sizes_no_overlap_and_all_labels():
     assert not (train_ids & val_ids or train_ids & test_ids or val_ids & test_ids)
     for pile in (train, val, test):
         assert set(pile["label"]) == {0, 1, 2, 3}
+
+
+def test_split_is_stratified_and_repeats_for_the_same_seed():
+    """With 100 rows of each label, every set gets exactly its share of each label."""
+    ds = Dataset.from_dict({"id": list(range(400)), "label": [i % 4 for i in range(400)]})
+    ds = ds.cast_column("label", ClassLabel(names=["a", "b", "c", "d"]))
+
+    piles = split(ds, seed=0)
+
+    for pile, per_label in zip(piles, (70, 15, 15)):
+        assert Counter(list(pile["label"])) == dict.fromkeys(range(4), per_label), (
+            "Each set should keep every label's share"
+        )
+    for pile, same_seed, other_seed in zip(piles, split(ds, seed=0), split(ds, seed=1)):
+        assert list(pile["id"]) == list(same_seed["id"]), "The same seed should give the same split"
+        assert list(pile["id"]) != list(other_seed["id"]), "Another seed should give another split"
 
 
 def test_normalize_is_applied_once_without_augment():
@@ -158,6 +184,14 @@ def test_full_fraction_returns_every_row_shuffled(fake_plant_village):
     assert ids != list(range(FAKE_ROW_COUNT)), "Rows should be shuffled"
 
 
+@pytest.mark.parametrize("fraction", [0.5, 1])
+def test_load_subset_repeats_for_the_same_seed(fake_plant_village, fraction):
+    ids = list(load_subset(fraction, seed=0)["id"])
+
+    assert ids == list(load_subset(fraction, seed=0)["id"]), "The same seed should give the same rows in the same order"
+    assert ids != list(load_subset(fraction, seed=1)["id"]), "Another seed should give other rows or another order"
+
+
 def test_get_loaders_builds_tensor_batches_and_shuffles_only_training(fake_plant_village):
     train_loader, val_loader, test_loader, class_names = get_loaders(
         fraction=1, image_size=FAKE_IMAGE_SIZE, batch_size=4
@@ -171,3 +205,36 @@ def test_get_loaders_builds_tensor_batches_and_shuffles_only_training(fake_plant
     assert isinstance(train_loader.sampler, RandomSampler), "Training batches should be shuffled"
     assert isinstance(val_loader.sampler, SequentialSampler)
     assert isinstance(test_loader.sampler, SequentialSampler)
+
+
+def test_get_loaders_augments_only_the_training_photos(fake_plant_village):
+    torch.manual_seed(0)  # the augmentation is random
+    train_loader, val_loader, test_loader, _ = get_loaders(fraction=1, image_size=FAKE_IMAGE_SIZE, batch_size=4)
+
+    for loader in (val_loader, test_loader):
+        batch = next(iter(loader))
+        assert batch["pixels"].shape == (4, 3, FAKE_IMAGE_SIZE, FAKE_IMAGE_SIZE)
+        assert torch.allclose(batch["pixels"][:, :, 0, 0], torch.tensor([0.4, 0.8, 0.2]), atol=0.01), (
+            "Validation and test photos should only be resized: no augmentation, and no normalisation by default"
+        )
+    first_read, second_read = (train_loader.dataset[0]["pixels"] for _ in range(2))
+    assert not torch.equal(first_read, second_read), "A training photo should be augmented differently each time"
+    assert all(loader.num_workers == 0 for loader in (train_loader, val_loader, test_loader))
+
+
+def test_get_loaders_passes_the_seed_and_normalisation_to_every_loader(fake_plant_village):
+    settings = {
+        "fraction": 1, "image_size": FAKE_IMAGE_SIZE, "batch_size": 4,
+        "augment": False, "normalize": "plant_village", "num_workers": 1,
+    }
+    loaders = get_loaders(seed=3, **settings)[:3]
+    same_seed = get_loaders(seed=3, **settings)[:3]
+    other_seed = get_loaders(seed=4, **settings)[:3]
+
+    for loader, same, other in zip(loaders, same_seed, other_seed):
+        assert row_ids(loader) == row_ids(same), "The same seed should give the same train, validation and test rows"
+        assert row_ids(loader) != row_ids(other), "Another seed should give another split"
+        assert torch.allclose(
+            loader.dataset[0]["pixels"][:, 0, 0], torch.tensor([-0.35, 1.86, -1.01]), atol=0.01
+        ), "Every loader should normalise with the plant_village mean and std"
+        assert loader.num_workers == 1

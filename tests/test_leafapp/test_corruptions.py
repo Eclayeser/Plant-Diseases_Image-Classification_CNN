@@ -58,6 +58,19 @@ def test_blur_spreads_a_bright_pixel_to_its_neighbours():
     assert blurred[:, 16, 17].min() > 0.0, "Its neighbours should get some of it"
 
 
+def test_stronger_blur_takes_more_from_a_bright_pixel():
+    image = torch.zeros(3, 32, 32)
+    image[:, 16, 16] = 1.0
+    mild, medium, strong = (Corrupt("blur", severity)(image)[0, 16, 16] for severity in (1, 2, 3))
+    assert mild > medium > strong, "Higher severity should blur more"
+
+
+def test_stronger_rotation_turns_more_of_the_image_out_of_view():
+    image = torch.ones(3, 32, 32)
+    mild, medium, strong = ((Corrupt("rotation", severity)(image) == 0).sum() for severity in (1, 2, 3))
+    assert mild < medium < strong, "Higher severity should leave more black corners"
+
+
 def test_blur_leaves_a_flat_image_unchanged():
     image = torch.full((3, 32, 32), 0.6)
     assert torch.allclose(Corrupt("blur", 3)(image), image), "Blurring a single colour changes nothing"
@@ -84,8 +97,9 @@ def test_stronger_noise_moves_pixels_further():
     assert strong > mild, "Higher severity should add more noise"
 
 
-def test_noise_is_clamped_to_valid_pixels():
-    image = torch.ones(3, 32, 32)  # bright pixels, so noise often pushes them past 1
+@pytest.mark.parametrize("value", [0.0, 1.0])  # noise pushes black pixels below 0 and white ones past 1
+def test_noise_is_clamped_to_valid_pixels(value):
+    image = torch.full((3, 32, 32), value)
     corrupted = Corrupt("noise", 3)(image)
     assert corrupted.max() <= 1 and corrupted.min() >= 0, "Noisy pixels should be clamped to [0, 1]"
 

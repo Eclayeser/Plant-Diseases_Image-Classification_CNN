@@ -1,18 +1,28 @@
 """Build and launch the Gradio interface for single and batch leaf predictions."""
 
 import argparse
+from itertools import cycle
+import logging
 import os
 from pathlib import Path
 import gradio as gr
-from PIL import Image
-from app.components import LeafImage, IMAGE_READ_ERRORS, ModelDropdown, PredictionFlagger
+from PIL import Image, ImageOps
+from app.components import (
+    FLAG_REASON,
+    IMAGE_READ_ERRORS,
+    MAX_MEGAPIXELS,
+    LeafImage,
+    ModelDropdown,
+    PredictionFlagger,
+)
 from leafapp.config import MODEL_DIR, MODEL_FILE, LABELS_FILE, MODEL_CONFIG_FILE
 from leafapp.config import load_model_registry
 from leafapp.labels import format_class_name
 from leafapp.predict import LeafClassifier, ModelManager
 
-Image.MAX_IMAGE_PIXELS = 6_500_000  # Pillow errors at 2x this: 13M pixels
-COLORS = ["#2e7d32", "#1565c0", "#ef8f00", "#d84315", "#6a1b9a"]  # one colour per rank
+LOGGER = logging.getLogger(__name__)
+TOP_K = 5  # predictions shown for one photo
+COLORS = ["#2e7d32", "#1565c0", "#ef8f00", "#d84315", "#6a1b9a"]  # one colour per rank, starting again after the last
 APP_DIR = Path(__file__).parent
 GALLERY_DIR = APP_DIR / "gallery"
 EXAMPLES_FOR_PREDICTED_DIR = APP_DIR / "class_examples"
@@ -23,25 +33,32 @@ NO_LEAF_MESSAGE = "<p><strong>No leaf found.</strong> Please, try a photo of a s
 LOW_CONFIDENCE_THRESHOLD = 0.5  # below this the model gives its own top answer less than an even chance
 LOW_CONFIDENCE_MESSAGE = "<p><strong>The model is not confident in this prediction.</strong> Please, try a clearer photo of a single leaf.</p>"
 MAX_BATCH_FILES = 20  # keeps memory and request time low on Render's free tier
+MAX_FILE_SIZE = "10mb"  # Gradio rejects larger uploads
+DEFAULT_PORT = 8080  # used when $PORT is not set
 APP_TITLE = "Plant Disease Classification"
 DISCLAIMER = "It gives a first opinion for the crops and diseases the model was trained on and is not a diagnosis."
 FLAGGING_NOTICE = (
     "Flagging saves the model name, prediction labels, confidence scores and a timestamp. "
     "Uploaded images and filenames are not saved in flag reports."
 )
+FLAG_DIR = Path(".gradio/flagged")  # each tab keeps its reports in its own subfolder
+FLAG_BUTTON_LABEL = "Flag incorrect prediction"
+FLAGGED_LABEL = "Flagged"  # shown on the button after a report
+SINGLE_MODEL_NAME = "Single model"  # named in flag reports when one model is served without a name
 UPLOAD_CLEANUP = (600, 600)  # every 10 minutes, delete uploads older than 10 minutes
 SHARED_SETTINGS = {  # settings used by both tabs
     "title": APP_TITLE,
     "flagging_mode": "never",
     "delete_cache": UPLOAD_CLEANUP,
     "article": ABOUT_MODELS,
+    "analytics_enabled": False,  # send no usage statistics or version checks to Gradio
 }
 
 def prediction_chart_html(names, percents):
-    """Show the top 5 predictions as horizontal bars."""
-    rows = ["<h3>Top 5 Predictions</h3>"]
+    """Show the top predictions as horizontal bars, one bar per name."""
+    rows = [f"<h3>Top {len(names)} Predictions</h3>"]
 
-    for i, (name, percent, color) in enumerate(zip(names, percents, COLORS)):
+    for i, (name, percent, color) in enumerate(zip(names, percents, cycle(COLORS))):
         weight = "bold" if i == 0 else "normal"
 
         name_html = f'<p style="font-weight:{weight}; margin:10px 0 4px;">{name}</p>'
@@ -76,6 +93,19 @@ def is_low_confidence(class_name, probability):
     return class_name != NO_LEAF_CLASS and probability < LOW_CONFIDENCE_THRESHOLD
 
 
+def turn_upright(image):
+    """Turn a photo the way its EXIF rotation tag says, as Gradio does on the single-image tab.
+
+    Pillow raises several kinds of error when the EXIF data is damaged. The photo is then
+    used as it is, also as on the single-image tab, so the rest of the batch keeps its rows.
+    """
+    try:
+        return ImageOps.exif_transpose(image)
+    except Exception as err:
+        LOGGER.warning("Could not apply a photo's EXIF rotation tag, so the photo is used unturned: %r", err)
+        return image
+
+
 def predict_batch(classifier, files, model_name=None):
     """Return one table row (file name, top prediction, confidence) for each uploaded image."""
     rows = []
@@ -91,9 +121,10 @@ def predict_batch(classifier, files, model_name=None):
 
         try:
             with Image.open(path) as img:
-                image = img.convert("RGB")
+                img.load()  # a file that can't be read fails here, before the rotation is tried
+                image = turn_upright(img).convert("RGB")
         except Image.DecompressionBombError:
-            rows.append([file_name, f"Image too large (max {2 * Image.MAX_IMAGE_PIXELS // 1_000_000} megapixels)", ""])
+            rows.append([file_name, f"Image too large (max {MAX_MEGAPIXELS} megapixels)", ""])
             continue
         except IMAGE_READ_ERRORS:
             rows.append([file_name, "Couldn't read this file", ""])
@@ -137,16 +168,16 @@ def single_flag_visibility(prediction):
     return gr.update(
         visible=bool(prediction),
         interactive=True,
-        value="Flag incorrect prediction",
+        value=FLAG_BUTTON_LABEL,
     )
 
 def flag_single_prediction(prediction, flagger):
     """Report the current single-image prediction."""
     flagger.flag(
         prediction,
-        flag_option="Incorrect prediction",
+        flag_option=FLAG_REASON,
     )
-    return gr.update(interactive=False, value="Flagged")
+    return gr.update(interactive=False, value=FLAGGED_LABEL)
 
 def reset_single_flagging():
     """Clear stored predictions and hide flagging controls."""
@@ -186,11 +217,11 @@ def wire_single_flagging(demo, examples_dataset, prediction_output):
         if isinstance(b, gr.ClearButton)
     )
 
-    flagger = PredictionFlagger(".gradio/flagged/single")
+    flagger = PredictionFlagger(FLAG_DIR / "single")
 
     with demo:
         gr.Markdown(FLAGGING_NOTICE)
-        flag_button = gr.Button("Flag incorrect prediction", visible=False)
+        flag_button = gr.Button(FLAG_BUTTON_LABEL, visible=False)
         clear_button.click(
             fn=reset_single_flagging,
             outputs=[examples_dataset, prediction_output, flag_button],
@@ -220,12 +251,12 @@ def build_ui(classifier, model_names=None, default_model=None):
     def predict_single(image):
         if image is None:
             return None, gr.update(samples=[], visible=False), None
-        return format_predictions(classifier.top_k(image, k=5), default_model or "Single model")
+        return format_predictions(classifier.top_k(image, k=TOP_K), default_model or SINGLE_MODEL_NAME)
 
     def predict_selected(image, model_name):
         if image is None:
             return None, gr.update(samples=[], visible=False), None
-        return format_predictions(classifier.top_k(model_name, image, k=5), model_name)
+        return format_predictions(classifier.top_k(model_name, image, k=TOP_K), model_name)
 
     image_input = LeafImage(type="pil", label="Upload a leaf image")
     gallery = sorted(GALLERY_DIR.glob("*.jpg"))
@@ -253,7 +284,7 @@ def build_ui(classifier, model_names=None, default_model=None):
     demo = gr.Interface(
         fn=predict_fn,
         inputs=inputs,
-        outputs=[gr.HTML(label="Top 5 Predictions"), examples_dataset, prediction_output],
+        outputs=[gr.HTML(label=f"Top {TOP_K} Predictions"), examples_dataset, prediction_output],
         description=f"Upload a plant leaf image to identify its disease, or pick one from the gallery below. {DISCLAIMER}",
         examples=examples,
         cache_examples=False,
@@ -286,27 +317,27 @@ def flag_batch_row(rows, row_number, flagger, model_name):
 
     flagger.flag(
         f"Model: {model_name} | {prediction}: {confidence}",
-        flag_option="Incorrect prediction",
+        flag_option=FLAG_REASON,
     )
-    return gr.update(interactive=False, value="Flagged")
+    return gr.update(interactive=False, value=FLAGGED_LABEL)
 
 
 def reset_batch_flag_button():
     """Allow another report when the batch results or selected row change."""
     return gr.update(
         interactive=True,
-        value="Flag incorrect prediction",
+        value=FLAG_BUTTON_LABEL,
     )
 
 
 def wire_batch_flagging(demo, model_output):
     """Configure batch prediction flagging callbacks."""
-    flagger = PredictionFlagger(".gradio/flagged/batch")
+    flagger = PredictionFlagger(FLAG_DIR / "batch")
     with demo:
         gr.Markdown(FLAGGING_NOTICE)
         with gr.Row(visible=False) as flag_controls:
             row_number = gr.Number(label="Row to flag", precision=0, minimum=1)
-            flag_button = gr.Button("Flag incorrect prediction")
+            flag_button = gr.Button(FLAG_BUTTON_LABEL)
 
         demo.output_components[0].change(
             fn=batch_flag_visibility,
@@ -337,7 +368,7 @@ def build_batch_ui(classifier, model_names=None, default_model=None):
     """Build the batch tab, optionally with model selection."""
     def predict(files):
         rows = predict_batch(classifier, files)
-        return rows, (default_model or "Single model") if rows else None
+        return rows, (default_model or SINGLE_MODEL_NAME) if rows else None
 
     def predict_selected(files, model_name):
         rows = predict_batch(classifier, files, model_name=model_name)
@@ -425,6 +456,7 @@ def build_deployed_ui(model_dir=None):
     demo = gr.TabbedInterface(
         list(build_deployed_interfaces(model_dir)),
         tab_names=["Single image", "Batch prediction"],
+        analytics_enabled=False,  # TabbedInterface does not take this setting from its tabs
     )
     demo.title = APP_TITLE  # browser tab title, otherwise it says "Gradio"
     demo.delete_cache = UPLOAD_CLEANUP  # TabbedInterface does not take this setting from its tabs
@@ -437,7 +469,7 @@ if __name__ == "__main__":
 
     demo = build_deployed_ui(args.model_dir)
     demo.launch(
-        server_port=int(os.getenv("PORT", 8080)),
-        max_file_size="10mb",
+        server_port=int(os.getenv("PORT", DEFAULT_PORT)),
+        max_file_size=MAX_FILE_SIZE,
         css=APP_CSS,
     )

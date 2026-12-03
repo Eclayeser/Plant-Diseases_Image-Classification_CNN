@@ -4,11 +4,15 @@ from datasets import load_dataset
 from torchvision import transforms
 from torch.utils.data import DataLoader
 
+from leafapp.config import DEFAULT_IMAGE_SIZE
+
 DATASET_NAME = "DScomp380/plant_village"
+# The example images (scripts/save_example_images.py, scripts/save_corruption_examples.py) and the
+# plant_village normalisation statistics (scripts/compute_norm_stats.py) were made with this fraction
+# and seed, so changing either changes them. Training runs take both from their config file.
 DEFAULT_FRACTION = 0.2
-DEFAULT_IMAGE_SIZE = 128
-DEFAULT_BATCH_SIZE = 32
 DEFAULT_SEED = 42
+DEFAULT_BATCH_SIZE = 32
 FLIP_PROBABILITY = 0.5
 ROTATION_DEGREES = 15
 BRIGHTNESS = 0.2

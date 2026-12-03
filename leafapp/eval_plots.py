@@ -11,7 +11,7 @@ import torch
 from torchvision import transforms
 
 from leafapp.corruptions import CORRUPTIONS, SEVERITIES, Corrupt
-from leafapp.config import ROOT
+from leafapp.config import DEFAULT_IMAGE_SIZE, ROOT
 from leafapp.labels import format_class_name
 
 
@@ -144,7 +144,7 @@ def plot_and_save_confusion_matrix(
     _save_figure(fig, plot_path, show)
 
 
-def plot_and_save_corruption_examples(image, plot_path, image_size=128, show=False) -> None:
+def plot_and_save_corruption_examples(image, plot_path, image_size=DEFAULT_IMAGE_SIZE, show=False) -> None:
     """Save a grid showing one image clean and under every corruption at each severity.
 
     One row per corruption; the columns are the clean image and severities 1 to 3.

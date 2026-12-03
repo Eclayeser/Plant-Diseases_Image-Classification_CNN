@@ -1,6 +1,8 @@
 """Check evaluation arguments, generated reports and ClearML logging."""
 
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import MagicMock
 
 import pytest
 import evaluate
@@ -86,3 +88,63 @@ def test_report_formats_metrics_and_relative_diagram_paths(monkeypatch, tmp_path
         f" - Confusion Matrix: {diagrams / 'matrix.png'}",
         f" - Misclassified Images: {diagrams / 'grid.png'}",
     ]
+
+
+def test_resolve_checkpoint_keeps_a_local_path():
+    assert evaluate.resolve_checkpoint("outputs/model_best.pt", None, None) == ("outputs/model_best.pt", "model_best")
+
+
+def test_resolve_checkpoint_downloads_from_the_training_task(monkeypatch):
+    training_task = SimpleNamespace(name="Wider CNN")
+    requested = []
+
+    def fake_get_task(task_id):
+        requested.append(task_id)
+        return training_task
+
+    def fake_download_checkpoint(task, artifact):
+        requested.append((task, artifact))
+        return Path("downloads") / "best.pt"
+
+    monkeypatch.setattr(evaluate, "get_task", fake_get_task)
+    monkeypatch.setattr(evaluate, "download_checkpoint", fake_download_checkpoint)
+
+    path, name = evaluate.resolve_checkpoint(None, "abc123def456", "best_checkpoint")
+
+    assert requested == ["abc123def456", (training_task, "best_checkpoint")]
+    assert path == Path("downloads") / "best.pt"
+    assert name == "wider-cnn_abc123_best_checkpoint", "The name is the task name, the short task ID and the artifact"
+
+
+def test_main_rejects_an_unknown_split():
+    with pytest.raises(ValueError, match="data_type should be one of"):
+        evaluate.main("model.pt", "train", VALID_NAME, "debugging", "", None, None)
+
+
+def test_load_split_rebuilds_the_split_from_the_checkpoint_settings(monkeypatch):
+    get_loaders = MagicMock(return_value=("train loader", "validation loader", "test loader", ["healthy", "rust"]))
+    monkeypatch.setattr(evaluate, "get_loaders", get_loaders)
+    data = {"fraction": 0.2, "image_size": 64, "batch_size": 8}
+
+    older_checkpoint = {"seed": 7, "data": data}  # saved before normalize and num_workers were settings
+    assert evaluate.load_split(older_checkpoint, "validation") == ("validation loader", ["healthy", "rust"])
+    get_loaders.assert_called_with(
+        fraction=0.2, image_size=64, batch_size=8, seed=7, normalize=False, num_workers=0,
+    )
+
+    checkpoint = {"seed": 7, "data": {**data, "normalize": "plant_village", "num_workers": 2}}
+    assert evaluate.load_split(checkpoint, "test") == ("test loader", ["healthy", "rust"])
+    get_loaders.assert_called_with(
+        fraction=0.2, image_size=64, batch_size=8, seed=7, normalize="plant_village", num_workers=2,
+    )
+
+
+def test_misclassified_examples_are_looked_up_as_true_then_predicted_class(monkeypatch):
+    collect = MagicMock(return_value=["images"])
+    monkeypatch.setattr(evaluate, "collect_misclassified_images", collect)
+
+    confused_pairs = [(3, "rust", "healthy")]  # 3 rust photos were predicted as healthy
+    found = evaluate.find_misclassified_examples("model", "loader", "cpu", confused_pairs, ["healthy", "rust"])
+
+    assert found == ["images"]
+    collect.assert_called_once_with(model="model", loader="loader", device="cpu", wanted_pairs={(1, 0)})

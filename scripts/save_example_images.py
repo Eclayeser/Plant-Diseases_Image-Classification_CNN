@@ -4,7 +4,7 @@ and the per-class examples shown after a prediction.
 """
 
 from leafapp.config import ROOT
-from leafapp.data import load_subset, split
+from leafapp.data import DEFAULT_FRACTION, DEFAULT_SEED, load_subset, split
 
 classes = [
     "Tomato___healthy",
@@ -20,9 +20,9 @@ def main():
     folder = ROOT / "app" / "gallery"
     folder.mkdir(parents=True, exist_ok=True)
 
-    # Use a fixed 20% subset and seed so regenerating the gallery picks the same test images.
-    data = load_subset(fraction=0.2, seed=42)
-    train, val, test = split(data, seed=42)
+    # Use the default subset and seed so regenerating the gallery picks the same test images.
+    data = load_subset(fraction=DEFAULT_FRACTION, seed=DEFAULT_SEED)
+    train, val, test = split(data, seed=DEFAULT_SEED)
 
     class_names = test.features["label"].names
 
@@ -39,8 +39,8 @@ def main():
 
 
 def save_class_examples(per_class=3):
-    data = load_subset(fraction=0.2, seed=42)
-    train, _, _ = split(data, seed=42)  # Train split
+    data = load_subset(fraction=DEFAULT_FRACTION, seed=DEFAULT_SEED)
+    train, _, _ = split(data, seed=DEFAULT_SEED)  # Train split
 
     class_names = train.features["label"].names
     labels = train["label"]
