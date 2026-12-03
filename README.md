@@ -18,7 +18,7 @@ A web app that identifies plant diseases from a photo of a leaf. For a single ph
 
 ## Main Links
 
-The full list of project links is in [`ProjectLinks.md`](ProjectLinks.md).
+The full list of project links is in `ProjectLinks.md` in the submission folder.
 
 - **Repository:** https://github.com/Eclayeser/Plant-Diseases_Image-Classification_CNN
 - **Live app:** https://plant-disease-classifier-4r08.onrender.com (free tier: the first visit after 15 idle minutes takes about a minute)
@@ -46,7 +46,7 @@ The ClearML links need access to Pumpkin Jr's workspace. The live app runs the m
 | [`documents/meetings/`](documents/meetings/) | Summaries of the team meetings |
 | [`deployment/LOCAL_DEPLOYMENT.md`](deployment/LOCAL_DEPLOYMENT.md) | Detailed guide to running the app locally |
 | [`app/about_models.md`](app/about_models.md) | Intended use and limitations, shown in the app's "Read more" panel |
-| [`AI_USE.md`](AI_USE.md) | AI use declared per file and change |
+| [`AI_USE.md`](AI_USE.md) | AI use declared change by change: each entry names the issue, the author and the files changed, and describes what the AI did |
 
 ## Codebase
 
@@ -56,9 +56,10 @@ The ClearML links need access to Pumpkin Jr's workspace. The live app runs the m
 | `leafapp/` | Shared library: data pipeline, models, training helpers, evaluation, ClearML tracking and ONNX inference |
 | `configs/` | YAML configs for every training run (data, model and hyperparameters) |
 | `app/` | Gradio web app (single image and batch prediction) |
-| `scripts/` | ONNX export, model download from ClearML, example images, timing the live app |
-| `deployment/`, `render.yaml` | Models pinned for deployment, local run scripts and the Render configuration |
+| `scripts/` | ONNX export; uploading and downloading models and example images from ClearML; robustness evaluation; normalisation statistics; example images; timing the live app |
+| `deployment/`, `render.yaml` | Models and example images pinned for deployment (`model.lock.json`, `class_examples.lock.json`), local run scripts and guide, and the Render configuration |
 | `tests/`, `.github/workflows/` | Pytest suite and CI (`tests.yml`, `deploy-check.yml`) |
+| `requirements.txt`, `requirements-deploy.txt`, `pyproject.toml` | Full dependencies for training and development; the smaller set the app needs (no torch); test and coverage settings |
 
 See [`documents/architecture.md`](documents/architecture.md) for how these parts connect.
 
@@ -70,13 +71,14 @@ See [`documents/architecture.md`](documents/architecture.md) for how these parts
 |---|---|---|
 | **PyTorch, torchvision** | Building and training the CNNs and ResNet18; image transforms and augmentation | Standard deep-learning library; pretrained ResNet18 weights available in torchvision |
 | **Hugging Face Datasets** | Loading PlantVillage ([`DScomp380/plant_village`](https://huggingface.co/datasets/DScomp380/plant_village)) | Downloads and caches the dataset, so it never has to be stored in the repository |
-| **ClearML** | Experiment tracking: metrics, plots, checkpoints and the published ONNX models | Every run is recorded with its config and tags, so results can be compared and reproduced; shared workspace for the whole team |
+| **ClearML** | Experiment tracking: training, evaluation and robustness runs with their metrics, plots and checkpoints; the published ONNX models; and the example images as a ClearML Dataset | Every run is recorded with its config and tags, so results can be compared and reproduced; shared workspace for the whole team |
 | **scikit-learn, matplotlib, seaborn** | Evaluation metrics, confusion matrices and plots | Well-tested metric implementations and standard plotting |
 | **ONNX, ONNX Runtime** | Exporting trained models and running them in the app | The app runs without torch, which keeps the deployment small enough for Render's free tier |
 | **Gradio** | The web interface | Builds an interactive ML demo in Python with little code |
 | **Render** | Hosting the live app | Free tier, deploys automatically from `main` |
 | **GitHub Actions** | CI: runs the tests and the deployment check on every push | Catches broken code before it is merged |
 | **pytest, pytest-cov** | Unit, integration and end-to-end tests with coverage | See [`documents/testing.md`](documents/testing.md) |
+| **PyYAML** | Reading the experiment configs in `configs/` | Every run is defined by a config file, so no hyperparameters are hardcoded |
 
 ### Collaboration tools
 
@@ -97,6 +99,10 @@ Requires Python 3.12. Clone the repository:
 git clone https://github.com/Eclayeser/Plant-Diseases_Image-Classification_CNN.git
 cd Plant-Diseases_Image-Classification_CNN
 ```
+
+If you have the submission zip, skip the clone: open a terminal in the `github-folder/` folder instead, and run every command below from there.
+
+The tests run without any accounts. Training, evaluation and running the app need ClearML credentials (see [Running ClearML](#running-clearml)), and training and evaluation download PlantVillage from Hugging Face on first use.
 
 Create and activate a virtual environment, then install the dependencies:
 
@@ -120,12 +126,14 @@ Every training and evaluation run is recorded as a task in ClearML: metrics for 
 
 ### Setting up
 
-`clearml` is installed with `requirements.txt`. Run:
+`clearml` is installed with `requirements.txt`.
+
+Create your own credentials in Pumpkin Jr's workspace: first switch to it (profile icon > under Switch to workspace, select Pumpkin Jr's workspace), then go to profile icon > Settings > Workspace > Create new credentials. Then run:
 
 ```bash
 clearml-init
 ```
-and paste the API credentials from the ClearML WebUI (Profile Settings > Workspace > Create new credentials). If you have run it before, edit `access_key` and `secret_key` in `~/clearml.conf` (Windows: `C:\Users\<username>\clearml.conf`) instead.
+and paste the API credentials from the ClearML WebUI. If you have run it before, edit `access_key` and `secret_key` in `~/clearml.conf` (Windows: `C:\Users\<username>\clearml.conf`) instead.
 
 ### Tags
 
@@ -182,10 +190,16 @@ python evaluate.py --task-id <training task ID> --artifact final_checkpoint --re
 - Needs ClearML online, so it won't work in offline mode.
 
 ### What it produces
-- Each evaluation is its own ClearML task, tagged `@task-type:evaluate.py` and `@split:<split>`. It logs the final metrics (Scalars → Summary), the confusion matrix and training curve (Debug Samples), and the report (Artifacts).
+- Each evaluation is its own ClearML task, tagged `@task-type:evaluate.py` and `@split:<split>`. It logs the final metrics (Scalars → Summary), the confusion matrix, the misclassified-images grid and the training curve (Debug Samples), and the report (Artifacts).
 - The report and diagrams are also saved locally to `outputs/eval_reports/` and `outputs/diagrams/`.
 - `--split` is `validation` by default, so the test set isn't used by accident while you're still choosing between models.
 
+### Robustness to corrupted photos
+
+```bash
+python -m scripts.evaluate_robustness --task-id <training task ID> --responsible "<your name>"
+```
+Evaluates the model on copies of the validation split (or `--split test`) under darkening, rotation, blur, noise and JPEG compression, each at three levels of severity. Each run is its own ClearML task, with the results attached as a CSV. `--limit <N>` uses only the first N images, for a quick check.
 
 ## Running the tests
 
