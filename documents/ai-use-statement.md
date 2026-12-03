@@ -22,6 +22,8 @@ For each contribution, we multiplied its surviving line count by its logged AI p
 
 Whenever we used AI on the project, we recorded it in `AI_USE.md`. We therefore counted lines with no corresponding log entry as 0% AI-generated. If an entry described AI assistance but gave no percentage for a particular change, we also assigned those lines 0% for the calculation. The coverage column shows how many lines we could match to an estimate. A range means a contributor gave a bound such as “less than 25%”. We rounded the file estimates to one decimal place. In the last column, `31 (15 × 100%)` means we matched 15 lines to SGP-31 at its reported 100%.
 
+The tables cover code and configuration files and the README. AI help with other documentation, such as the model card and the experiment write-ups, is declared change by change in `AI_USE.md`.
+
 <details>
 <summary>Training, evaluation, models and notebook</summary>
 
@@ -74,6 +76,7 @@ We estimated 0% generated content for `.gitignore` and `requirements.txt`. SGP-2
 | `deployment/setup_and_run.ps1` | 26/27 | 58.1% | 5 (23 × 60%), 49 (2 × 60%), 56 (1 × 70%) |
 | `deployment/setup_and_run.sh` | 30/31 | 59.4% | 5 (22 × 60%), 49 (4 × 60%), 56 (4 × 70%) |
 | `pyproject.toml` | 10/11 | 61.8% | 25 (3 × 10%), 94 (5 × 90%), 104 (2 × 100%) |
+| `README.md` | 185/219 | 31.2% | 8 (2 × 0%), 12 (2 × 0%), 20 (3 × 70%), 25 (2 × 10%), 33 (12 × 85%), 49 (22 × 20%), 62 (120 × 40%), 79 (18 × 0%), 83 (2 × 70%), 104 (1 × 100%), 105 (1 × 100%) |
 | `render.yaml` | 32/32 | 59.4% | 49 (31 × 60%), 54 (1 × 40%) |
 | `requirements-deploy.txt` | 6/6 | 60% | 49 (6 × 60%) |
 | `requirements.txt` | 1/12 | 0% | 25 (1 line, see note above) |
